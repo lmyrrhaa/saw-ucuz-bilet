@@ -23,12 +23,16 @@ renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 dah
 max_alerts_per_run: 15  # spam olmasın
 max_per_city: 2         # her çalışmada aynı şehirden en fazla 2 bildirim
 
-# Bölge bütçeleri (EUR, gidiş-dönüş). Ülke bölgede yoksa "uzun_mesafe" sayılır.
+# Bölge bütçeleri (EUR, gidiş-dönüş, aktarmasız). Ülke bölgede yoksa "uzun_mesafe" sayılır.
+# Kalibrasyon (17.11.2026): Google Flights'ta önümüzdeki 6 ayın en ucuz hafta sonu fiyatları
+# (Berlin 109, Viyana/Münih 111, Zürih 97, Prag/Budapeşte 121, Atina 117, Londra 143, Barselona 195)
+# + Aviasales verisi (Tiflis 143, Bakü 154, Hurghada 111, Almatı 260, Bişkek 211).
 budgets:
-  balkan_yakin:      60
-  orta_bati_avrupa:  90
-  uzak_avrupa:       110
-  ortadogu_kafkasya_kafrika: 110
+  balkan_yakin:      100
+  orta_bati_avrupa:  120
+  uzak_avrupa:       150
+  ortadogu_kafkasya_kafrika: 130
+  orta_asya:         200
   asya:              340
   uzun_mesafe:       490
 
@@ -47,9 +51,16 @@ tier1_cities:
    NYC, LAX, MIA, SFO, CHI, MEX, CUN, RIO]
 
 # İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
-city_budgets: {}
-#  PAR: 80
-#  TYO: 400
+city_budgets:
+  PAR: 140   # Google Flights 6 ay min 154
+  ROM: 140   # 151
+  AMS: 140   # 156
+  VCE: 140   # 161
+  MIL: 130   # 143
+  NCE: 130   # 141
+  BCN: 170   # 195
+  MAD: 170   # 197
+  DUB: 165   # 188
 
 # Ülke → bölge eşlemesi (ISO-2)
 regions:
@@ -57,7 +68,8 @@ regions:
   orta_bati_avrupa: [DE, AT, CH, NL, BE, LU, FR, IT, CZ, SK, PL, HU, HR, SI, MT, DK, LT, LV, EE]
   uzak_avrupa: [GB, IE, ES, PT, NO, SE, FI, IS]
   ortadogu_kafkasya_kafrika: [GE, AM, AZ, RU, IL, JO, LB, SA, AE, QA, BH, KW, OM, IQ, IR, EG, LY, TN, DZ, MA]
-  asya: [KZ, UZ, KG, TJ, TM, AF, PK, IN, LK, MV, NP, BD, TH, MY, SG, ID, VN, KH, LA, MM, PH, CN, HK, MO, TW, KR, JP, MN]
+  orta_asya: [KZ, UZ, KG, TJ, TM]
+  asya: [AF, PK, IN, LK, MV, NP, BD, TH, MY, SG, ID, VN, KH, LA, MM, PH, CN, HK, MO, TW, KR, JP, MN]
 
 exclude_countries: [TR]   # yurt içi hariç
 
