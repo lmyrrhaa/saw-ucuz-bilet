@@ -35,6 +35,7 @@ jobs:
         env:
           TP_TOKEN: ${{ secrets.TP_TOKEN }}
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          IGNAV_KEY: ${{ secrets.IGNAV_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python flight_watch.py
