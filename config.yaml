@@ -21,6 +21,19 @@ runs_per_day: 8               # workflow'daki çalışma sayısı (06:00–01:00
 serpapi_max_per_run: 3
 serpapi_candidate_factor: 1.6 # önbellek fiyatı bütçenin 1.6 katına kadar olan şehirler kontrol edilir
 serpapi_recheck_days: 2       # aynı tarih çifti en erken 2 günde bir tekrar kontrol edilir
+# Ignav (AJet/Pegasus dahil canlı fiyat takvimi) — kampanya avcısı.
+# Her havalimanı için gidiş ve dönüş yönünde aylık 31 günlük takvim çekilir.
+ignav: true
+ignav_market: TR
+ignav_daily_requests: 320     # ücretsiz 1.000 istek 20 Kasım'a kadar yetsin; 10$/ay plana geçince 160 yap
+ignav_total_cap: 1000         # ücretsiz hak bitince durur; ücretli plana geçince satırı sil
+ignav_refresh_hours: [20, 20, 44, 44, 68]   # bu ay, +1 ay her gün; +2/+3 ay 2 günde; sonrası 3 günde bir
+ignav_max_age_hours: 72
+ignav_airports: [BER, MUC, FRA, HAM, CGN, DUS, STR, VIE, ZRH, GVA, AMS, CRL, CDG, ORY, NCE, LYS,
+                 STN, LGW, MAN, EDI, DUB, FCO, BGY, VCE, BLQ, NAP, BCN, MAD, CPH, ARN, OSL, PRG,
+                 BUD, ATH, SOF, BEG, SKP, TIA, SJJ, LJU, TBS, BUS, GYD, EVN, AMM, DXB, HRG, SSH,
+                 ALA, BSZ, SKD, BHK]
+
 # Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
 oneway_watch_groups:
   - [BER, VIE, MUC, ZRH, PRG, BUD, ATH]

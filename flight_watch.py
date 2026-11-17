@@ -25,6 +25,7 @@ import yaml
 
 from pegasus import Pegasus, month_chunks
 from serpapi import SerpApi, allowance, pick_searches, save_usage
+from ignav import run as ignav_run
 
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
@@ -34,6 +35,8 @@ AIRPORTS_CACHE = ROOT / "data" / "airports.json"
 SERP_USAGE = ROOT / "data" / "serpapi_usage.json"
 SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
 META_FILE = ROOT / "data" / "meta.json"
+IGNAV_USAGE = ROOT / "data" / "ignav_usage.json"
+IGNAV_CACHE = ROOT / "data" / "ignav_cache.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
@@ -250,7 +253,8 @@ def fmt_deal(d, rate):
     lines = [
         f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}",
         when,
-        f"{d['kind']} · {d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
+        f"{d['kind']}" + (f" · {d['airline']}" if d.get("airline") else "")
+        + f" · bütçe {d['budget']:.0f} € ({d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
         (f"<a href=\"{d['link']}\">Google Flights'ta aç</a>" if d.get("live") else
          f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
@@ -417,6 +421,75 @@ def main(api=None):
                     "link": "https://www.aviasales.com" + it.get("link", ""), "live": False,
                 }
 
+    # ---------- Ignav: AJet/Pegasus dahil günlük fiyat takvimi (kampanya avcısı) ----------
+    ig_key = os.getenv("IGNAV_KEY", "")
+    if ig_key and cfg.get("ignav", True):
+        igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE)
+        rate_try = eur_try()
+        if not rate_try:
+            print("[uyarı] EUR/TRY kuru alınamadı, Ignav fiyatları kullanılamıyor", file=sys.stderr)
+        else:
+            ap2city = load_airports()
+            ow_label = {}
+            for w in windows:
+                ow_label.setdefault(w["out"], w["label"])
+
+            def by_city(m):  # {havalimanı: (fiyat_try, ts)} -> {şehir: (fiyat_eur, havalimanı, ts)}
+                res = {}
+                for ap, (p, ts) in m.items():
+                    c = ap2city.get(ap, ap)
+                    if c not in res or p / rate_try < res[c][0]:
+                        res[c] = (p / rate_try, ap, ts)
+                return res
+
+            def age_txt(ts):
+                h = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(ts)).total_seconds() / 3600
+                return f"{h:.0f} sa önce" if h >= 1 else "az önce"
+
+            def add_deal(c, out, back, price, budget, region, label, kind, airline=""):
+                name, _ = cities.get(c, [c, None])
+                key = deal_key(c, out, back)
+                if key in deals and deals[key].get("live") and deals[key]["price"] <= price:
+                    return
+                deals[key] = {
+                    "key": key, "origin": origin, "dest": c, "city_name": name, "price": price,
+                    "budget": budget, "region": region, "label": label, "out": out, "back": back,
+                    "airline": airline, "kind": kind, "live": True, "src": "ignav",
+                    "link": gflights_link(origin, c, out, back),
+                }
+
+            def skip(c, country):
+                return country in cfg.get("exclude_countries", []) or c in cfg.get("exclude_cities", [])
+
+            # tek yön gidiş
+            for day, m in igd["out"].items():
+                if day not in ow_label:
+                    continue
+                for c, (price, ap, ts) in by_city(m).items():
+                    name, country = cities.get(c, [c, None])
+                    if skip(c, country):
+                        continue
+                    budget, region = budget_for(c, country, cfg)
+                    budget *= ow_ratio
+                    if price <= budget:
+                        add_deal(c, day, None, price, budget, region, ow_label[day],
+                                 f"🟢 Ignav canlı takvim · tek yön · {ap} ({age_txt(ts)})")
+            # gidiş-dönüş = iki tek yön
+            for w in windows:
+                po, pb = by_city(igd["out"].get(w["out"], {})), by_city(igd["back"].get(w["back"], {}))
+                for c in po.keys() & pb.keys():
+                    name, country = cities.get(c, [c, None])
+                    if skip(c, country):
+                        continue
+                    p = po[c][0] + pb[c][0]
+                    budget, region = budget_for(c, country, cfg)
+                    if c not in history or p < history[c][6]:
+                        history[c] = [now, c, name, country, w["out"], w["back"], round(p, 2), "Ignav"]
+                    if p <= budget:
+                        add_deal(c, w["out"], w["back"], p, budget, region, w["label"],
+                                 f"🟢 Ignav canlı takvim · {po[c][0]:.0f}€ + {pb[c][0]:.0f}€ "
+                                 f"({age_txt(min(po[c][2], pb[c][2]))})")
+
     # ---------- SerpApi / Google Flights: canlı doğrulama (ana kaynak) ----------
     serp_key = os.getenv("SERPAPI_KEY", "")
     if serp_key and cfg.get("serpapi", True):
@@ -453,7 +526,9 @@ def main(api=None):
             # aranan şehirler için önbellek fırsatlarını canlı fiyatla değiştir
             searched = {airports.get(a, a) for a in arrs}
             for c in searched:
-                deals.pop(deal_key(c, out, back), None)
+                k = deal_key(c, out, back)
+                if k in deals and deals[k].get("src") != "ignav":
+                    deals.pop(k)
             best = {}
             for r in res:
                 c = airports.get(r["airport"], r["airport"])
@@ -516,7 +591,7 @@ def main(api=None):
         chunk = ""
         sections = []
         if live:
-            sections.append((f"🔔 <b>Google Flights — {len(live)} canlı fırsat</b>\n", live))
+            sections.append((f"🔔 <b>{len(live)} canlı fırsat</b>\n", live))
         if cached:
             sections.append((f"📦 <b>Aviasales özeti — {len(cached)} fırsat (doğrulanmadı)</b>\n", cached))
         for header, items in sections:
