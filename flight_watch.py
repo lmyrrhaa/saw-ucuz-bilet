@@ -24,12 +24,15 @@ import requests
 import yaml
 
 from pegasus import Pegasus, month_chunks
+from serpapi import SerpApi, allowance, pick_searches, save_usage
 
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
 HISTORY_FILE = ROOT / "data" / "price_history.csv"
 CITIES_CACHE = ROOT / "data" / "cities.json"
 AIRPORTS_CACHE = ROOT / "data" / "airports.json"
+SERP_USAGE = ROOT / "data" / "serpapi_usage.json"
+SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
@@ -243,8 +246,9 @@ def fmt_deal(d, rate):
         f"{WEEKDAYS_TR[back.weekday()]} · {nights} gece",
         f"{d['kind']} · {d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
-        f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
-        f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>",
+        (f"<a href=\"{d['link']}\">Google Flights'ta aç</a>" if d.get("live") else
+         f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
+         f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>"),
     ]
     return "\n".join(lines)
 
@@ -321,6 +325,8 @@ def main(api=None):
         pg = pegasus_fares(cfg, windows, today) if not hasattr(api, "pegasus") else api.pegasus(windows)
 
     deals, history = {}, {}  # history: run başına şehir başı en ucuz
+    cand_by_window = {}  # SerpApi için: (out, back, label) -> [(oran, havalimanı)]
+    factor = cfg.get("serpapi_candidate_factor", 1.6)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
     for w in windows:
         cands = {}  # şehir -> en ucuz seçenek
@@ -330,7 +336,7 @@ def main(api=None):
             c = it["destination"]
             if c not in cands or it["price"] < cands[c]["price"]:
                 cands[c] = {"price": float(it["price"]), "airline": it.get("airline", ""),
-                            "kind": "gidiş-dönüş",
+                            "kind": "gidiş-dönüş", "airport": it.get("destination_airport") or c,
                             "link": "https://www.aviasales.com" + it.get("link", "")}
         outs, backs = ow_out.get(w["out"], {}), ow_back.get(w["back"], {})
         for c in outs.keys() & backs.keys():
@@ -339,6 +345,7 @@ def main(api=None):
             if c not in cands or p < cands[c]["price"]:
                 cands[c] = {"price": p, "airline": f"{a.get('airline','')}+{b.get('airline','')}",
                             "kind": f"2× tek yön ({a['price']:.0f}€ + {b['price']:.0f}€)",
+                            "airport": a.get("destination_airport") or c,
                             "link": "https://www.aviasales.com" + a.get("link", "")}
 
         if pg:
@@ -349,6 +356,7 @@ def main(api=None):
                 if c not in cands or p < cands[c]["price"]:
                     tag = " 🔥kampanya" if (k1 or k2) else ""
                     cands[c] = {"price": p, "airline": "PC", "kind": f"Pegasus {p1:.0f}€ + {p2:.0f}€{tag}",
+                                "airport": a1,
                                 "link": "https://www.flypgs.com/"}
 
         for dest, cd in cands.items():
@@ -359,6 +367,9 @@ def main(api=None):
             budget, region = budget_for(dest, country, cfg)
             if dest not in history or price < history[dest][6]:
                 history[dest] = [now, dest, name, country, w["out"], w["back"], round(price, 2), cd["airline"]]
+            if price <= budget * factor and cd.get("airport"):
+                cand_by_window.setdefault((w["out"], w["back"], w["label"]), []).append(
+                    (price / budget, cd["airport"]))
             if price > budget:
                 continue
             key = f"{dest}|{w['out']}|{w['back']}"
@@ -366,8 +377,56 @@ def main(api=None):
                 "key": key, "origin": origin, "dest": dest, "city_name": name,
                 "price": price, "budget": budget, "region": region, "label": w["label"],
                 "out": w["out"], "back": w["back"], "airline": cd["airline"],
-                "kind": cd["kind"], "link": cd["link"],
+                "kind": cd["kind"] + " · önbellek, doğrulanmadı", "link": cd["link"], "live": False,
             }
+
+    # ---------- SerpApi / Google Flights: canlı doğrulama (ana kaynak) ----------
+    serp_key = os.getenv("SERPAPI_KEY", "")
+    if serp_key and cfg.get("serpapi", True):
+        now_dt = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+        n, usage = allowance(SERP_USAGE, cfg, now_dt)
+        checked = {k: v for k, v in load_json(SERP_CHECKED, {}).items()
+                   if to_date(k.split("|")[1]) >= today}
+        picks = pick_searches(cand_by_window, checked, n, today, cfg.get("serpapi_recheck_days", 2))
+        print(f"SerpApi: bu çalışmada {n} arama hakkı, ay içinde {usage['used']} kullanıldı, "
+              f"{len(cand_by_window)} aday pencere")
+        sp, airports = SerpApi(serp_key, cfg), load_airports()
+        for _score, out, back, label, arrs in picks:
+            try:
+                res = sp.round_trip(origin, arrs, out, back)
+            except Exception as e:
+                print(f"[uyarı] SerpApi {out}->{back} {arrs}: {e}", file=sys.stderr)
+                continue
+            usage["used"] += 1
+            checked[f"{out}|{back}"] = today.isoformat()
+            print(f"SerpApi {out}->{back} {','.join(arrs)}: {len(res)} sonuç")
+            # aranan şehirler için önbellek fırsatlarını canlı fiyatla değiştir
+            searched = {airports.get(a, a) for a in arrs}
+            for c in searched:
+                deals.pop(f"{c}|{out}|{back}", None)
+            best = {}
+            for r in res:
+                c = airports.get(r["airport"], r["airport"])
+                if c not in best or r["price"] < best[c]["price"]:
+                    best[c] = r
+            for c, r in best.items():
+                name, country = cities.get(c, [c, None])
+                if country in cfg.get("exclude_countries", []):
+                    continue
+                budget, region = budget_for(c, country, cfg)
+                if c not in history or r["price"] < history[c][6]:
+                    history[c] = [now, c, name, country, out, back, r["price"], r["airline"] + " (GF)"]
+                if r["price"] > budget:
+                    continue
+                key = f"{c}|{out}|{back}"
+                deals[key] = {
+                    "key": key, "origin": origin, "dest": c, "city_name": name,
+                    "price": r["price"], "budget": budget, "region": region, "label": label,
+                    "out": out, "back": back, "airline": r["airline"],
+                    "kind": f"✅ Google Flights canlı · {r['flight_no']}", "link": r["url"], "live": True,
+                }
+        save_usage(SERP_USAGE, usage)
+        SERP_CHECKED.write_text(json.dumps(checked, indent=1))
 
     # yeni veya belirgin şekilde ucuzlamış olanlar
     drop = 1 - cfg["renotify_drop_pct"] / 100
@@ -378,7 +437,7 @@ def main(api=None):
             d["prev"] = prev
             fresh.append(d)
     # en iyi fırsat = bütçeye göre en düşük oran
-    fresh.sort(key=lambda d: d["price"] / d["budget"])
+    fresh.sort(key=lambda d: (not d.get("live"), d["price"] / d["budget"]))
     per_city, picked = {}, []
     for d in fresh:  # aynı şehir mesajı doldurmasın
         if per_city.get(d["dest"], 0) < cfg.get("max_per_city", 2):

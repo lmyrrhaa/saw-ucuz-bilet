@@ -2,20 +2,22 @@
 
 Sabiha Gökçen çıkışlı **aktarmasız, gidiş-dönüş** biletleri 6 saatte bir tarar; bölge bütçesinin altına düşenleri Telegram'a yollar.
 
-**Kaynaklar:** Aviasales Data API (her çalışmada) + Pegasus fiyat takvimi (TR 08:17 ve 20:17 çalışmalarında, kampanyalar dahil; gidiş ve dönüş ayrı tek yön olarak toplanır). Pegasus kısmı resmi API değil, site değişirse bozulabilir — o durumda sistem Aviasales ile devam eder.
+**Kaynaklar:**
+- **SerpApi / Google Flights (ana kaynak):** canlı fiyat, Pegasus/AJet kampanyaları dahil. Aylık kota (ücretsiz 250) günün çalışmalarına eşit bölünür. Bildirimde ✅ ile işaretlenir.
+- **Aviasales Data API:** her çalışmada tüm rotaları ücretsiz tarar, SerpApi'nin hangi tarih/şehirlere bakacağını seçer. Doğrulanmamış fırsatlar "önbellek, doğrulanmadı" diye gelir.
 
 **Ne taranır:** önümüzdeki 6 ayın hafta sonları (Cum-Paz, Cmt-Paz, Cum-Pzt, Prş-Paz) ve 12 ay içindeki resmi tatil + köprü pencereleri (Yılbaşı, Ramazan, 23 Nisan, 1 Mayıs, Kurban 9 gün, 15 Temmuz, 30 Ağustos, 29 Ekim). Her çalışmada yaklaşık 115 tarih çifti.
 
 **Bütçeler (EUR, gidiş-dönüş):** Balkanlar 60 · Orta/Batı Avrupa 90 · Uzak Avrupa 110 · Orta Doğu/Kafkasya/K. Afrika 110 · Asya 340 · Uzun mesafe 490. Hepsi `config.yaml` içinde.
 
-**Saatler:** İstanbul saatiyle 02:17, 08:17, 14:17, 20:17. Aviasales fiyat önbelleği saatler içinde yenileniyor, o yüzden daha sık taramak yeni bir şey getirmiyor.
+**Saatler:** günde 8 kez, İstanbul saatiyle 06:04, 08:43, 11:26, 14:09, 16:51, 19:34, 22:17, 00:56.
 
 ## Kurulum (yaklaşık 10 dk)
 
 1. **Travelpayouts token:** [travelpayouts.com](https://www.travelpayouts.com) adresinden ücretsiz kayıt ol → *Tools → API* → token'ı kopyala. Aviasales programına katılman gerekebilir; bu da ücretsiz.
 2. **Telegram botu:** Telegram'da `@BotFather` → `/newbot` → token'ı al. Botuna bir mesaj at, sonra `https://api.telegram.org/bot<TOKEN>/getUpdates` adresini aç ve `chat.id` değerini not al.
 3. **GitHub:** yeni bir **private** repo aç ve bu klasördeki dosyaları yükle (`.github` klasörü dahil).
-4. Repo → *Settings → Secrets and variables → Actions* bölümüne üç secret ekle: `TP_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+4. Repo → *Settings → Secrets and variables → Actions* bölümüne secret'ları ekle: `TP_TOKEN`, `SERPAPI_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
 5. *Actions* sekmesi → **SAW ucuz bilet taraması** → **Run workflow** ile ilk testi yap.
 
 ## Bilmen gerekenler

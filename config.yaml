@@ -6,9 +6,17 @@ currency: eur
 market: tr              # Aviasales önbellek pazarı (tr = Türkiye'den yapılan aramalar)
 direct_only: true       # sadece aktarmasız uçuşlar
 one_way_combos: true    # gidiş-dönüşe ek olarak 2 ayrı tek yön bileti de topla
-pegasus: true            # Pegasus fiyat takvimini de tara (kampanyalar dahil)
+pegasus: false           # Pegasus sitesi otomatik istekleri engelliyor (403) — kapalı
 pegasus_utc_hours: [5, 17]  # sadece bu çalışmalarda (TR 08:17 ve 20:17) — siteyi yormamak için
 pegasus_delay_sec: 0.3
+
+# SerpApi (Google Flights, canlı fiyat) — ana kaynak. Aviasales önbelleği aday bulur, SerpApi doğrular.
+serpapi: true
+serpapi_monthly_quota: 250    # ücretsiz plan; ücretli plana geçersen artır (Starter: 1000)
+runs_per_day: 8               # workflow'daki çalışma sayısı (06:00–01:00 arası)
+serpapi_max_per_run: 3
+serpapi_candidate_factor: 1.6 # önbellek fiyatı bütçenin 1.6 katına kadar olan şehirler kontrol edilir
+serpapi_recheck_days: 2       # aynı tarih çifti en erken 2 günde bir tekrar kontrol edilir
 weekend_horizon_days: 180   # hafta sonları için kaç gün ileriye bakılsın
 holiday_horizon_days: 365   # resmi tatiller için
 renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse
