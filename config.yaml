@@ -34,6 +34,16 @@ ignav_airports: [BER, MUC, FRA, HAM, CGN, DUS, STR, VIE, ZRH, GVA, AMS, CRL, CDG
                  BUD, ATH, SOF, BEG, SKP, TIA, SJJ, LJU, TBS, BUS, GYD, EVN, AMM, DXB, HRG, SSH,
                  ALA, BSZ, SKD, BHK]
 
+# Özel takipler — normal sistemden ayrı, her mesajın en altında gösterilir (taramada ~4 Ignav isteği).
+# Fiyat %3 düşerse ya da günde bir kez (08:00 sonrası ilk tarama) tek başına da gönderilir.
+special_watches:
+  - name: "Viyana/Budapeşte/Prag → SAW (26–28 Ara, tek yön)"
+    origins: [VIE, BUD, PRG]
+    dest: SAW
+    dates: [2026-12-26, 2026-12-28]
+    max_stops: 0
+    good_price_eur: 100     # bunun altı "✅ uygun" diye işaretlenir
+
 # Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
 oneway_watch_groups:
   - [BER, VIE, MUC, ZRH, PRG, BUD, ATH]
@@ -89,7 +99,7 @@ city_budgets:
 regions:
   balkan_yakin: [GR, BG, RS, MK, AL, ME, BA, XK, RO, MD, CY]
   orta_bati_avrupa: [DE, AT, CH, NL, BE, LU, FR, IT, CZ, SK, PL, HU, HR, SI, MT, DK, LT, LV, EE]
-  uzak_avrupa: [GB, IE, ES, PT, NO, SE, FI, IS]
+  uzak_avrupa: [GB, IE, ES, PT, "NO", SE, FI, IS]   # NO tırnaklı: YAML aksi halde "false" okur
   ortadogu_kafkasya_kafrika: [GE, AM, AZ, RU, IL, JO, LB, SA, AE, QA, BH, KW, OM, IQ, IR, EG, LY, TN, DZ, MA]
   orta_asya: [KZ, UZ, KG, TJ, TM]
   asya: [AF, PK, IN, LK, MV, NP, BD, TH, MY, SG, ID, VN, KH, LA, MM, PH, CN, HK, MO, TW, KR, JP, MN]

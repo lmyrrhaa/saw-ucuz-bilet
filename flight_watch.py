@@ -25,7 +25,7 @@ import yaml
 
 from pegasus import Pegasus, month_chunks
 from serpapi import SerpApi, allowance, pick_searches, save_usage
-from ignav import run as ignav_run
+from ignav import run as ignav_run, special_watches
 
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
@@ -37,6 +37,7 @@ SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
 META_FILE = ROOT / "data" / "meta.json"
 IGNAV_USAGE = ROOT / "data" / "ignav_usage.json"
 IGNAV_CACHE = ROOT / "data" / "ignav_cache.json"
+SPECIAL_STATE = ROOT / "data" / "special.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
@@ -423,8 +424,10 @@ def main(api=None):
 
     # ---------- Ignav: AJet/Pegasus dahil günlük fiyat takvimi (kampanya avcısı) ----------
     ig_key = os.getenv("IGNAV_KEY", "")
+    special_res = []
     if ig_key and cfg.get("ignav", True):
-        igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE)
+        special_res, sp_used = special_watches(cfg, ig_key, IGNAV_USAGE, SPECIAL_STATE)
+        igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE, reserved=sp_used)
         rate_try = eur_try()
         if not rate_try:
             print("[uyarı] EUR/TRY kuru alınamadı, Ignav fiyatları kullanılamıyor", file=sys.stderr)
@@ -586,8 +589,44 @@ def main(api=None):
 
     print(f"{len(deals)} bütçe altı uçuş, {len(live)} canlı + {len(cached)} önbellek bildirimi"
           + ("" if cached_ok else f" (Aviasales özeti {gap_h} saatte bir, bekliyor)"))
+    # ---------- özel takipler (mesajın en altında) ----------
+    rate = eur_try() if (fresh or special_res) else None
+    sp_state = load_json(SPECIAL_STATE, {})
+    special_txt, special_news = "", False
+    tr_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+    for w, prices, best, detail in special_res:
+        st = sp_state.setdefault(w["name"], {})
+        if not best or not rate:
+            continue
+        (o_best, d_best), p_best = best
+        st.update({"best": [o_best, d_best, p_best], "detail": detail})
+        eur = lambda p: p / rate
+        good = w.get("good_price_eur")
+        dd = dt.date.fromisoformat(d_best)
+        lines = [f"📌 <b>Özel takip: {w['name']}</b>",
+                 f"En uygun: <b>{o_best} {dd:%d.%m} {WEEKDAYS_TR[dd.weekday()]} — {eur(p_best):.0f} €</b> "
+                 f"(~{p_best:,.0f} TL)".replace(",", ".")
+                 + (f" · {detail}" if detail else "")
+                 + (" ✅ uygun" if good and eur(p_best) <= good else "")]
+        for o in w["origins"]:
+            row = [f"{dt.date.fromisoformat(d):%d.%m} {eur(p):.0f}€"
+                   for (oo, d), p in sorted(prices.items()) if oo == o]
+            lines.append(f"{o}: " + (" · ".join(row) if row else "aktarmasız uçuş yok"))
+        lines.append(f"<a href=\"{gflights_link(o_best, w['dest'], dd, None)}\">Google Flights</a>")
+        special_txt += "\n".join(lines) + "\n\n"
+        last_p, last_day = st.get("sent_price"), st.get("sent_day")
+        if (last_p is None or p_best <= last_p * 0.97
+                or (last_day != tr_now.date().isoformat() and tr_now.hour >= 8)):
+            special_news = True
+    if special_txt:
+        special_txt = "———\n" + special_txt
+
+    def mark_special_sent():
+        for w, prices, best, detail in special_res:
+            if best:
+                sp_state[w["name"]].update({"sent_price": best[1], "sent_day": tr_now.date().isoformat()})
+
     if fresh:
-        rate = eur_try()
         chunk = ""
         sections = []
         if live:
@@ -603,11 +642,21 @@ def main(api=None):
                     chunk = ""
                 chunk += block
                 state[d["key"]] = d["price"]
+        if special_txt:
+            if len(chunk) + len(special_txt) > 3800:
+                send_telegram(chunk)
+                chunk = ""
+            chunk += special_txt
+            mark_special_sent()
         send_telegram(chunk)
         if cached:
             meta["aviasales_last_sent"] = now_utc.isoformat()
+    elif special_txt and (special_news or os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"):
+        send_telegram(special_txt)
+        mark_special_sent()
     elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
         send_telegram("ℹ️ Manuel tarama tamamlandı — şu an yeni fırsat yok.")
+    SPECIAL_STATE.write_text(json.dumps(sp_state, indent=1, ensure_ascii=False), encoding="utf-8")
     META_FILE.parent.mkdir(exist_ok=True)
     META_FILE.write_text(json.dumps(meta, indent=1), encoding="utf-8")
 

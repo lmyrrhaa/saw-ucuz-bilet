@@ -14,6 +14,7 @@ import time
 import requests
 
 URL = "https://ignav.com/api/fares/cheapest-dates"
+URL_OW = "https://ignav.com/api/fares/one-way"
 
 
 class Ignav:
@@ -37,6 +38,85 @@ class Ignav:
             p = d.get("price")
             out[d["departure_date"]] = float(p["amount"]) if p and p.get("amount") else None
         return out
+
+
+    def one_way_best(self, origin, dest, day, max_stops=0):
+        """En ucuz uçuşun ayrıntısı: (fiyat, 'AJet VF59 15:00')"""
+        body = {"origin": origin, "destination": dest, "departure_date": day,
+                "max_stops": max_stops, "market": self.market}
+        r = requests.post(URL_OW, json=body, timeout=90,
+                          headers={"X-Api-Key": self.key, "Content-Type": "application/json"})
+        self.calls += 1
+        r.raise_for_status()
+        its = r.json().get("itineraries") or []
+        if not its:
+            return None
+        it = min(its, key=lambda x: x["price"]["amount"])
+        seg = (it.get("outbound") or {}).get("segments") or [{}]
+        s0 = seg[0]
+        desc = (f"{it['outbound'].get('carrier', '')} {s0.get('marketing_carrier_code', '')}"
+                f"{s0.get('flight_number', '')} {str(s0.get('departure_time_local', ''))[11:16]}").strip()
+        return float(it["price"]["amount"]), desc
+
+
+def special_watches(cfg, key, usage_path, state_path):
+    """Normal sistemden ayrı özel takipler (ör. belirli tarihlerde dönüş bileti).
+    Döner: [(watch, {(havalimanı, tarih): fiyat_try}, en_iyi, detay)] ve kullanılan istek sayısı."""
+    watches = cfg.get("special_watches") or []
+    if not watches:
+        return [], 0
+    try:
+        u = json.loads(usage_path.read_text())
+    except Exception:
+        u = {}
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+    if u.get("day") != day:
+        u.update({"day": day, "used_day": 0})
+    cap = cfg.get("ignav_total_cap")
+    try:
+        st = json.loads(state_path.read_text())
+    except Exception:
+        st = {}
+    ig = Ignav(key, cfg.get("ignav_market", "TR"))
+    today = dt.date.today()
+    out = []
+    for w in watches:
+        start, end = dt.date.fromisoformat(str(w["dates"][0])), dt.date.fromisoformat(str(w["dates"][1]))
+        if end <= today:
+            continue
+        start = max(start, today + dt.timedelta(days=1))
+        prices = {}
+        for o in w["origins"]:
+            if cap and u.get("total", 0) + ig.calls >= cap:
+                break
+            try:
+                res = ig.cheapest(o, w["dest"], start, end, w.get("max_stops", 0))
+            except Exception as e:
+                print(f"[uyarı] Özel takip {o}->{w['dest']}: {e}", file=sys.stderr)
+                continue
+            for d, p in res.items():
+                if p:
+                    prices[(o, d)] = p
+        best = min(prices.items(), key=lambda kv: kv[1]) if prices else None
+        detail = None
+        wkey = w["name"]
+        prev = st.get(wkey, {})
+        if best:
+            (o, d), p = best
+            if prev.get("best") == [o, d, p] and prev.get("detail"):
+                detail = prev["detail"]
+            elif not (cap and u.get("total", 0) + ig.calls >= cap):
+                try:
+                    r = ig.one_way_best(o, w["dest"], d, w.get("max_stops", 0))
+                    detail = r[1] if r else None
+                except Exception as e:
+                    print(f"[uyarı] Özel takip ayrıntı: {e}", file=sys.stderr)
+        out.append((w, prices, best, detail))
+    if ig.calls:
+        u["used_day"] = u.get("used_day", 0) + ig.calls
+        u["total"] = u.get("total", 0) + ig.calls
+        usage_path.write_text(json.dumps(u))
+    return out, ig.calls
 
 
 def month_block(month_start, today):
@@ -63,7 +143,7 @@ def plan(cfg, need_out, need_back, checked, today, now):
     return combos
 
 
-def run(cfg, key, origin, windows, today, usage_path, cache_path):
+def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
     """Ignav taramasını yapar, önbelleği günceller ve döner:
     {'out': {tarih: {havalimanı: (fiyat, kontrol_zamanı)}}, 'back': {...}}"""
     now = dt.datetime.now(dt.timezone.utc)
@@ -83,7 +163,7 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path):
 
     daily = cfg.get("ignav_daily_requests", 160)
     per_run = math.ceil(daily / cfg.get("runs_per_day", 8))
-    n = min(per_run * cfg.get("ignav_burst_runs", 1), daily - u["used_day"])
+    n = min(per_run * cfg.get("ignav_burst_runs", 1) - reserved, daily - u["used_day"])
     cap = cfg.get("ignav_total_cap")
     if cap:
         n = min(n, cap - u["total"])
@@ -101,6 +181,9 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path):
         try:
             res = ig.cheapest(o, d, start, end, 0 if cfg["direct_only"] else 1)
         except Exception as e:
+            if "424" in str(e):   # o tarihlerde uçuş/fiyat yok — faturalanmaz, bir dahaki periyotta tekrar bakılır
+                checked[ckey] = now.isoformat(timespec="minutes")
+                continue
             ig.errors += 1
             print(f"[uyarı] Ignav {o}->{d} {m:%Y-%m}: {e}", file=sys.stderr)
             if ig.errors >= 5 and ig.errors > ig.calls / 2:
