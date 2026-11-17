@@ -218,10 +218,12 @@ def main(api=None):
 
     # tek yön önbellekleri: tarih -> şehir -> en ucuz kayıt
     ow_out, ow_back = {}, {}
+    raw = {"out": 0, "back": 0, "back_dest_airports": {}}
     if cfg.get("one_way_combos", True):
         for day in sorted({w["out"] for w in windows}):
             m = {}
             for it in api.one_way_out(day):
+                raw["out"] += 1
                 if it.get("origin_airport") == origin and direct_ok(it, "transfers"):
                     c = it["destination"]
                     if c not in m or it["price"] < m[c]["price"]:
@@ -230,11 +232,17 @@ def main(api=None):
         for day in sorted({w["back"] for w in windows}):
             m = {}
             for it in api.one_way_back(day):
+                raw["back"] += 1
+                da = it.get("destination_airport")
+                raw["back_dest_airports"][da] = raw["back_dest_airports"].get(da, 0) + 1
                 if it.get("destination_airport") == origin and direct_ok(it, "transfers"):
                     c = it["origin"]
                     if c not in m or it["price"] < m[c]["price"]:
                         m[c] = it
             ow_back[day] = m
+        print(f"tek yön ham: {raw['out']} gidiş, {raw['back']} dönüş {raw['back_dest_airports']}")
+        print(f"tek yön filtreli: {sum(map(len, ow_out.values()))} gidiş, "
+              f"{sum(map(len, ow_back.values()))} dönüş")
 
     deals, history = {}, {}  # history: run başına şehir başı en ucuz
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -249,6 +257,7 @@ def main(api=None):
                             "kind": "gidiş-dönüş",
                             "link": "https://www.aviasales.com" + it.get("link", "")}
         outs, backs = ow_out.get(w["out"], {}), ow_back.get(w["back"], {})
+        n_combo_win = 0
         for c in outs.keys() & backs.keys():
             a, b = outs[c], backs[c]
             p = float(a["price"]) + float(b["price"])
