@@ -99,33 +99,45 @@ def build_windows(cfg, today):
 
 
 # ---------- API ----------
-def fetch(cfg, token, out, back):
-    params = {
-        "origin": cfg["origin"],
-        "departure_at": out.isoformat(),
-        "return_at": back.isoformat(),
-        "one_way": "false",
-        "direct": str(cfg["direct_only"]).lower(),
-        "currency": cfg["currency"],
-        "market": cfg["market"],
-        "sorting": "price",
-        "unique": "false",
-        "limit": 1000,
-    }
+def api_get(token, params, tag):
+    base = {"sorting": "price", "unique": "false", "limit": 1000}
     for attempt in range(3):
         try:
-            r = requests.get(API, params=params, headers={"X-Access-Token": token,
+            r = requests.get(API, params={**base, **params}, headers={"X-Access-Token": token,
                              "Accept-Encoding": "gzip, deflate"}, timeout=30)
             if r.status_code == 429:
                 time.sleep(5 * (attempt + 1))
                 continue
             r.raise_for_status()
             j = r.json()
+            time.sleep(0.25)
             return j.get("data", []) if j.get("success") else []
         except Exception as e:
-            print(f"[uyarı] {out}->{back}: {e}", file=sys.stderr)
+            print(f"[uyarı] {tag}: {e}", file=sys.stderr)
             time.sleep(2)
     return []
+
+
+class Api:
+    """Gidiş-dönüş + iki ayrı tek yön (kampanyalı tek yön biletleri yakalamak için)."""
+
+    def __init__(self, cfg, token):
+        self.cfg, self.token = cfg, token
+        self.common = {"direct": str(cfg["direct_only"]).lower(),
+                       "currency": cfg["currency"], "market": cfg["market"]}
+
+    def round_trip(self, out, back):
+        return api_get(self.token, {**self.common, "origin": self.cfg["origin"],
+                       "departure_at": out.isoformat(), "return_at": back.isoformat(),
+                       "one_way": "false"}, f"RT {out}->{back}")
+
+    def one_way_out(self, day):   # SAW -> her yer
+        return api_get(self.token, {**self.common, "origin": self.cfg["origin"],
+                       "departure_at": day.isoformat(), "one_way": "true"}, f"OW out {day}")
+
+    def one_way_back(self, day):  # her yer -> SAW
+        return api_get(self.token, {**self.common, "destination": self.cfg["origin"],
+                       "departure_at": day.isoformat(), "one_way": "true"}, f"OW back {day}")
 
 
 # ---------- bütçe ----------
@@ -162,7 +174,7 @@ def fmt_deal(d, rate):
         f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}",
         f"{d['label']} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]} → {back:%d.%m} "
         f"{WEEKDAYS_TR[back.weekday()]} · {nights} gece",
-        f"{d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
+        f"{d['kind']} · {d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
         f"<a href=\"{d['link']}\">Aviasales</a> | "
         f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>",
@@ -183,13 +195,13 @@ def send_telegram(text):
 
 
 # ---------- ana akış ----------
-def main(fetcher=None):
+def main(api=None):
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
-    token = os.getenv("TP_TOKEN", "")
-    if fetcher is None:
+    if api is None:
+        token = os.getenv("TP_TOKEN", "")
         if not token:
             sys.exit("TP_TOKEN tanımlı değil")
-        fetcher = lambda o, b: fetch(cfg, token, o, b)
+        api = Api(cfg, token)
 
     today = dt.date.today()
     cities = load_cities()
@@ -199,35 +211,69 @@ def main(fetcher=None):
 
     windows = build_windows(cfg, today)
     print(f"{len(windows)} tarih penceresi taranıyor…")
+    origin = cfg["origin"]
+
+    def direct_ok(it, *keys):
+        return not cfg["direct_only"] or not any(it.get(k, 0) for k in keys)
+
+    # tek yön önbellekleri: tarih -> şehir -> en ucuz kayıt
+    ow_out, ow_back = {}, {}
+    if cfg.get("one_way_combos", True):
+        for day in sorted({w["out"] for w in windows}):
+            m = {}
+            for it in api.one_way_out(day):
+                if it.get("origin_airport") == origin and direct_ok(it, "transfers"):
+                    c = it["destination"]
+                    if c not in m or it["price"] < m[c]["price"]:
+                        m[c] = it
+            ow_out[day] = m
+        for day in sorted({w["back"] for w in windows}):
+            m = {}
+            for it in api.one_way_back(day):
+                if it.get("destination_airport") == origin and direct_ok(it, "transfers"):
+                    c = it["origin"]
+                    if c not in m or it["price"] < m[c]["price"]:
+                        m[c] = it
+            ow_back[day] = m
 
     deals, history = {}, {}  # history: run başına şehir başı en ucuz
-    now = dt.datetime.utcnow().strftime("%Y-%m-%d %H:%M")
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
     for w in windows:
-        for it in fetcher(w["out"], w["back"]):
-            if cfg["direct_only"] and (it.get("transfers", 0) or it.get("return_transfers", 0)):
+        cands = {}  # şehir -> en ucuz seçenek
+        for it in api.round_trip(w["out"], w["back"]):
+            if it.get("origin_airport", origin) != origin or not direct_ok(it, "transfers", "return_transfers"):
                 continue
-            if it.get("origin_airport", cfg["origin"]) != cfg["origin"]:
-                continue
-            dest = it["destination"]
+            c = it["destination"]
+            if c not in cands or it["price"] < cands[c]["price"]:
+                cands[c] = {"price": float(it["price"]), "airline": it.get("airline", ""),
+                            "kind": "gidiş-dönüş",
+                            "link": "https://www.aviasales.com" + it.get("link", "")}
+        outs, backs = ow_out.get(w["out"], {}), ow_back.get(w["back"], {})
+        for c in outs.keys() & backs.keys():
+            a, b = outs[c], backs[c]
+            p = float(a["price"]) + float(b["price"])
+            if c not in cands or p < cands[c]["price"]:
+                cands[c] = {"price": p, "airline": f"{a.get('airline','')}+{b.get('airline','')}",
+                            "kind": f"2× tek yön ({a['price']:.0f}€ + {b['price']:.0f}€)",
+                            "link": "https://www.aviasales.com" + a.get("link", "")}
+
+        for dest, cd in cands.items():
             name, country = cities.get(dest, [dest, None])
-            if country in cfg.get("exclude_countries", []):
+            if country in cfg.get("exclude_countries", []) or dest in cfg.get("exclude_cities", []):
                 continue
-            price = float(it["price"])
+            price = cd["price"]
             budget, region = budget_for(dest, country, cfg)
             if dest not in history or price < history[dest][6]:
-                history[dest] = [now, dest, name, country, w["out"], w["back"], round(price, 2), it.get("airline", "")]
+                history[dest] = [now, dest, name, country, w["out"], w["back"], round(price, 2), cd["airline"]]
             if price > budget:
                 continue
             key = f"{dest}|{w['out']}|{w['back']}"
-            if key in deals and deals[key]["price"] <= price:
-                continue
             deals[key] = {
-                "key": key, "origin": cfg["origin"], "dest": dest, "city_name": name,
+                "key": key, "origin": origin, "dest": dest, "city_name": name,
                 "price": price, "budget": budget, "region": region, "label": w["label"],
-                "out": w["out"], "back": w["back"], "airline": it.get("airline", ""),
-                "link": "https://www.aviasales.com" + it.get("link", ""),
+                "out": w["out"], "back": w["back"], "airline": cd["airline"],
+                "kind": cd["kind"], "link": cd["link"],
             }
-        time.sleep(0.25)
 
     # yeni veya belirgin şekilde ucuzlamış olanlar
     drop = 1 - cfg["renotify_drop_pct"] / 100
