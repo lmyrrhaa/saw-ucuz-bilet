@@ -29,6 +29,7 @@ holiday_horizon_days: 365   # resmi tatiller için
 renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse
 max_alerts_per_run: 15  # spam olmasın
 max_per_city: 2         # her çalışmada aynı şehirden en fazla 2 bildirim
+aviasales_digest_hours: 6   # doğrulanmamış Aviasales fırsatları en fazla bu kadar saatte bir gönderilir
 
 # Bölge bütçeleri (EUR, gidiş-dönüş, aktarmasız). Ülke bölgede yoksa "uzun_mesafe" sayılır.
 # Kalibrasyon (17.11.2026): Google Flights'ta önümüzdeki 6 ayın en ucuz hafta sonu fiyatları

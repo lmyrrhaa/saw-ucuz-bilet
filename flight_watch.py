@@ -33,6 +33,7 @@ CITIES_CACHE = ROOT / "data" / "cities.json"
 AIRPORTS_CACHE = ROOT / "data" / "airports.json"
 SERP_USAGE = ROOT / "data" / "serpapi_usage.json"
 SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
+META_FILE = ROOT / "data" / "meta.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
@@ -488,7 +489,16 @@ def main(api=None):
         if prev is None or d["price"] <= prev * drop:
             d["prev"] = prev
             fresh.append(d)
-    # en iyi fırsat = bütçeye göre en düşük oran
+    # Aviasales (doğrulanmamış) fırsatları en fazla 6 saatte bir, o anki ilk bildirime eklenir
+    meta = load_json(META_FILE, {})
+    gap_h = cfg.get("aviasales_digest_hours", 6)
+    last = meta.get("aviasales_last_sent")
+    now_utc = dt.datetime.now(dt.timezone.utc)
+    cached_ok = not last or (now_utc - dt.datetime.fromisoformat(last)).total_seconds() >= gap_h * 3600
+    if not cached_ok:
+        fresh = [d for d in fresh if d.get("live")]
+
+    # en iyi fırsat = bütçeye göre en düşük oran (canlı olanlar önce)
     fresh.sort(key=lambda d: (not d.get("live"), d["price"] / d["budget"]))
     per_city, picked = {}, []
     for d in fresh:  # aynı şehir mesajı doldurmasın
@@ -496,20 +506,33 @@ def main(api=None):
             per_city[d["dest"]] = per_city.get(d["dest"], 0) + 1
             picked.append(d)
     fresh = picked[: cfg["max_alerts_per_run"]]
+    live = [d for d in fresh if d.get("live")]
+    cached = [d for d in fresh if not d.get("live")]
 
-    print(f"{len(deals)} bütçe altı uçuş, {len(fresh)} yeni bildirim")
+    print(f"{len(deals)} bütçe altı uçuş, {len(live)} canlı + {len(cached)} önbellek bildirimi"
+          + ("" if cached_ok else f" (Aviasales özeti {gap_h} saatte bir, bekliyor)"))
     if fresh:
         rate = eur_try()
-        header = f"🔔 <b>SAW ucuz bilet — {len(fresh)} yeni fırsat</b>\n"
-        chunk = header
-        for d in fresh:
-            block = fmt_deal(d, rate) + "\n\n"
-            if len(chunk) + len(block) > 3800:   # Telegram 4096 karakter sınırı
-                send_telegram(chunk)
-                chunk = ""
-            chunk += block
-            state[d["key"]] = d["price"]
+        chunk = ""
+        sections = []
+        if live:
+            sections.append((f"🔔 <b>Google Flights — {len(live)} canlı fırsat</b>\n", live))
+        if cached:
+            sections.append((f"📦 <b>Aviasales özeti — {len(cached)} fırsat (doğrulanmadı)</b>\n", cached))
+        for header, items in sections:
+            chunk += header
+            for d in items:
+                block = fmt_deal(d, rate) + "\n\n"
+                if len(chunk) + len(block) > 3800:   # Telegram 4096 karakter sınırı
+                    send_telegram(chunk)
+                    chunk = ""
+                chunk += block
+                state[d["key"]] = d["price"]
         send_telegram(chunk)
+        if cached:
+            meta["aviasales_last_sent"] = now_utc.isoformat()
+    META_FILE.parent.mkdir(exist_ok=True)
+    META_FILE.write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
