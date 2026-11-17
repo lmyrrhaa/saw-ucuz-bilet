@@ -2,8 +2,15 @@ name: SAW ucuz bilet taraması
 
 on:
   schedule:
-    # 6 saatte bir — İstanbul saatiyle 02:17, 08:17, 14:17, 20:17
-    - cron: "17 5,11,17,23 * * *"
+    # Günde 8 kez, İstanbul saatiyle 06:04–00:56 arası eşit aralıklı (~2 sa 43 dk)
+    - cron: "4 3 * * *"     # 06:04
+    - cron: "43 5 * * *"    # 08:43
+    - cron: "26 8 * * *"    # 11:26
+    - cron: "9 11 * * *"    # 14:09
+    - cron: "51 13 * * *"   # 16:51
+    - cron: "34 16 * * *"   # 19:34
+    - cron: "17 19 * * *"   # 22:17
+    - cron: "56 21 * * *"   # 00:56
   workflow_dispatch: {}   # Actions sekmesinden elle çalıştırma
 
 permissions:
@@ -27,6 +34,7 @@ jobs:
       - name: Tara ve bildir
         env:
           TP_TOKEN: ${{ secrets.TP_TOKEN }}
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python flight_watch.py
