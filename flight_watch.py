@@ -531,6 +531,8 @@ def main(api=None):
         send_telegram(chunk)
         if cached:
             meta["aviasales_last_sent"] = now_utc.isoformat()
+    elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        send_telegram("ℹ️ Manuel tarama tamamlandı — şu an yeni fırsat yok.")
     META_FILE.parent.mkdir(exist_ok=True)
     META_FILE.write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
