@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """SAW Ucuz Bilet Avcısı
 Sabiha Gökçen çıkışlı hafta sonu / uzun hafta sonu / resmi tatil
-gidiş-dönüş biletlerini Aviasales (Travelpayouts) Data API'den tarar,
+gidiş-dönüş biletlerini Aviasales (Travelpayouts) Data API'den ve
+Pegasus'un fiyat takviminden (kampanyalar dahil) tarar,
 bölge bütçesinin altındakileri Telegram'a gönderir.
 
 Ortam değişkenleri:
@@ -22,13 +23,17 @@ from pathlib import Path
 import requests
 import yaml
 
+from pegasus import Pegasus, month_chunks
+
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
 HISTORY_FILE = ROOT / "data" / "price_history.csv"
 CITIES_CACHE = ROOT / "data" / "cities.json"
+AIRPORTS_CACHE = ROOT / "data" / "airports.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
+AIRPORTS_URL = "https://api.travelpayouts.com/data/en/airports.json"
 WEEKDAYS_TR = ["Pzt", "Sal", "Çar", "Prş", "Cum", "Cmt", "Paz"]
 
 
@@ -57,6 +62,59 @@ def load_cities():
         except Exception as e:
             print(f"[uyarı] şehir listesi indirilemedi: {e}", file=sys.stderr)
     return load_json(CITIES_CACHE, {})
+
+
+def load_airports():
+    """Havalimanı kodu -> şehir kodu (örn. STN -> LON, BGY -> MIL)."""
+    fresh = AIRPORTS_CACHE.exists() and (time.time() - AIRPORTS_CACHE.stat().st_mtime) < 7 * 86400
+    if not fresh:
+        try:
+            r = requests.get(AIRPORTS_URL, timeout=60)
+            r.raise_for_status()
+            slim = {a["code"]: a.get("city_code") or a["code"] for a in r.json()}
+            AIRPORTS_CACHE.write_text(json.dumps(slim), encoding="utf-8")
+        except Exception as e:
+            print(f"[uyarı] havalimanı listesi indirilemedi: {e}", file=sys.stderr)
+    return load_json(AIRPORTS_CACHE, {})
+
+
+def pegasus_fares(cfg, windows, today):
+    """{'out': {tarih: {şehir: (fiyat, kampanya, port)}}, 'back': {...}}"""
+    pg = Pegasus(cfg["origin"], cfg["currency"].upper(), cfg.get("pegasus_delay_sec", 0.4))
+    airports = load_airports()
+    try:
+        dests = pg.destinations()
+    except Exception as e:
+        print(f"[uyarı] Pegasus rota listesi alınamadı: {e}", file=sys.stderr)
+        return None
+    need_out = {w["out"] for w in windows}
+    need_back = {w["back"] for w in windows}
+    out_starts, back_starts = month_chunks(need_out, today), month_chunks(need_back, today)
+    res = {"out": {}, "back": {}}
+
+    def put(side, day, city, price, camp, port):
+        m = res[side].setdefault(day, {})
+        if city not in m or price < m[city][0]:
+            m[city] = (price, camp, port)
+
+    t0 = time.time()
+    for port, _country in dests:
+        city = airports.get(port, port)
+        if city in cfg.get("exclude_cities", []):
+            continue
+        for st in out_starts:
+            for day, (p, camp) in pg.calendar(cfg["origin"], port, st).items():
+                if day in need_out:
+                    put("out", day, city, p, camp, port)
+        for st in back_starts:
+            for day, (p, camp) in pg.calendar(port, cfg["origin"], st).items():
+                if day in need_back:
+                    put("back", day, city, p, camp, port)
+        if pg.errors > 20 and pg.errors > pg.calls / 2:
+            print("[uyarı] Pegasus çok fazla hata veriyor, durduruluyor", file=sys.stderr)
+            break
+    print(f"Pegasus: {len(dests)} rota, {pg.calls} istek, {pg.errors} hata, {time.time()-t0:.0f} sn")
+    return res
 
 
 def eur_try():
@@ -185,7 +243,7 @@ def fmt_deal(d, rate):
         f"{WEEKDAYS_TR[back.weekday()]} · {nights} gece",
         f"{d['kind']} · {d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
-        f"<a href=\"{d['link']}\">Aviasales</a> | "
+        f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
         f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>",
     ]
     return "\n".join(lines)
@@ -255,6 +313,13 @@ def main(api=None):
         print(f"tek yön filtreli: {sum(map(len, ow_out.values()))} gidiş, "
               f"{sum(map(len, ow_back.values()))} dönüş")
 
+    pg = None
+    hour = dt.datetime.now(dt.timezone.utc).hour
+    if cfg.get("pegasus", True) and (os.getenv("FORCE_PEGASUS") == "1"
+                                     or os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+                                     or hour in cfg.get("pegasus_utc_hours", [5, 17])):
+        pg = pegasus_fares(cfg, windows, today) if not hasattr(api, "pegasus") else api.pegasus(windows)
+
     deals, history = {}, {}  # history: run başına şehir başı en ucuz
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
     for w in windows:
@@ -275,6 +340,16 @@ def main(api=None):
                 cands[c] = {"price": p, "airline": f"{a.get('airline','')}+{b.get('airline','')}",
                             "kind": f"2× tek yön ({a['price']:.0f}€ + {b['price']:.0f}€)",
                             "link": "https://www.aviasales.com" + a.get("link", "")}
+
+        if pg:
+            po, pb = pg["out"].get(w["out"], {}), pg["back"].get(w["back"], {})
+            for c in po.keys() & pb.keys():
+                (p1, k1, a1), (p2, k2, a2) = po[c], pb[c]
+                p = p1 + p2
+                if c not in cands or p < cands[c]["price"]:
+                    tag = " 🔥kampanya" if (k1 or k2) else ""
+                    cands[c] = {"price": p, "airline": "PC", "kind": f"Pegasus {p1:.0f}€ + {p2:.0f}€{tag}",
+                                "link": "https://www.flypgs.com/"}
 
         for dest, cd in cands.items():
             name, country = cities.get(dest, [dest, None])

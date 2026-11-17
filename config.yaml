@@ -5,7 +5,10 @@ origin: SAW
 currency: eur
 market: tr              # Aviasales önbellek pazarı (tr = Türkiye'den yapılan aramalar)
 direct_only: true       # sadece aktarmasız uçuşlar
-one_way_combos: true    # gidiş-dönüşe ek olarak 2 ayrı tek yön bileti de topla (kampanyalar)
+one_way_combos: true    # gidiş-dönüşe ek olarak 2 ayrı tek yön bileti de topla
+pegasus: true            # Pegasus fiyat takvimini de tara (kampanyalar dahil)
+pegasus_utc_hours: [5, 17]  # sadece bu çalışmalarda (TR 08:17 ve 20:17) — siteyi yormamak için
+pegasus_delay_sec: 0.3
 weekend_horizon_days: 180   # hafta sonları için kaç gün ileriye bakılsın
 holiday_horizon_days: 365   # resmi tatiller için
 renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse

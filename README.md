@@ -2,6 +2,8 @@
 
 Sabiha Gökçen çıkışlı **aktarmasız, gidiş-dönüş** biletleri 6 saatte bir tarar; bölge bütçesinin altına düşenleri Telegram'a yollar.
 
+**Kaynaklar:** Aviasales Data API (her çalışmada) + Pegasus fiyat takvimi (TR 08:17 ve 20:17 çalışmalarında, kampanyalar dahil; gidiş ve dönüş ayrı tek yön olarak toplanır). Pegasus kısmı resmi API değil, site değişirse bozulabilir — o durumda sistem Aviasales ile devam eder.
+
 **Ne taranır:** önümüzdeki 6 ayın hafta sonları (Cum-Paz, Cmt-Paz, Cum-Pzt, Prş-Paz) ve 12 ay içindeki resmi tatil + köprü pencereleri (Yılbaşı, Ramazan, 23 Nisan, 1 Mayıs, Kurban 9 gün, 15 Temmuz, 30 Ağustos, 29 Ekim). Her çalışmada yaklaşık 115 tarih çifti.
 
 **Bütçeler (EUR, gidiş-dönüş):** Balkanlar 60 · Orta/Batı Avrupa 90 · Uzak Avrupa 110 · Orta Doğu/Kafkasya/K. Afrika 110 · Asya 340 · Uzun mesafe 490. Hepsi `config.yaml` içinde.
