@@ -232,18 +232,23 @@ def budget_for(city, country, cfg):
 
 # ---------- bildirim ----------
 def gflights_link(origin, dest, out, back):
-    q = f"Flights from {origin} to {dest} on {out} through {back}"
+    q = (f"Flights from {origin} to {dest} on {out} through {back}" if back
+         else f"One way flights from {origin} to {dest} on {out}")
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
 
 
 def fmt_deal(d, rate):
     try_txt = f" (~{d['price'] * rate:,.0f} TL)".replace(",", ".") if rate else ""
     out, back = d["out"], d["back"]
-    nights = (back - out).days
+    if back:
+        when = (f"{d['label']} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]} → {back:%d.%m} "
+                f"{WEEKDAYS_TR[back.weekday()]} · {(back - out).days} gece")
+    else:
+        hol = f" · {d['label']}" if d["label"].startswith("🎉") else ""
+        when = f"➡️ <b>TEK YÖN GİDİŞ</b>{hol} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]}"
     lines = [
         f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}",
-        f"{d['label']} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]} → {back:%d.%m} "
-        f"{WEEKDAYS_TR[back.weekday()]} · {nights} gece",
+        when,
         f"{d['kind']} · {d['airline']} · bütçe {d['budget']:.0f} € ({d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
         (f"<a href=\"{d['link']}\">Google Flights'ta aç</a>" if d.get("live") else
@@ -279,6 +284,10 @@ def main(api=None):
     state = load_json(STATE_FILE, {})
     # süresi geçmiş kayıtları temizle
     state = {k: v for k, v in state.items() if to_date(k.split("|")[1]) >= today}
+    ow_ratio = cfg.get("one_way_budget_ratio", 0.5)
+
+    def deal_key(c, out, back):
+        return f"{c}|{out}|{back if back else 'OW'}"
 
     windows = build_windows(cfg, today)
     print(f"{len(windows)} tarih penceresi taranıyor…")
@@ -380,14 +389,54 @@ def main(api=None):
                 "kind": cd["kind"] + " · önbellek, doğrulanmadı", "link": cd["link"], "live": False,
             }
 
+    # ---------- tek yön gidiş fırsatları (Aviasales önbelleği) ----------
+    if cfg.get("one_way_alerts", True):
+        out_label = {}
+        for w in windows:
+            out_label.setdefault(w["out"], w["label"])
+        for day, m in ow_out.items():
+            for c, it in m.items():
+                name, country = cities.get(c, [c, None])
+                if country in cfg.get("exclude_countries", []) or c in cfg.get("exclude_cities", []):
+                    continue
+                budget, region = budget_for(c, country, cfg)
+                budget *= ow_ratio
+                price = float(it["price"])
+                if price <= budget * factor:
+                    cand_by_window.setdefault((day, None, out_label[day]), []).append(
+                        (price / budget, it.get("destination_airport") or c))
+                if price > budget:
+                    continue
+                key = deal_key(c, day, None)
+                deals[key] = {
+                    "key": key, "origin": origin, "dest": c, "city_name": name,
+                    "price": price, "budget": budget, "region": region, "label": out_label[day],
+                    "out": day, "back": None, "airline": it.get("airline", ""),
+                    "kind": "tek yön · önbellek, doğrulanmadı",
+                    "link": "https://www.aviasales.com" + it.get("link", ""), "live": False,
+                }
+
     # ---------- SerpApi / Google Flights: canlı doğrulama (ana kaynak) ----------
     serp_key = os.getenv("SERPAPI_KEY", "")
     if serp_key and cfg.get("serpapi", True):
         now_dt = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
         n, usage = allowance(SERP_USAGE, cfg, now_dt)
         checked = {k: v for k, v in load_json(SERP_CHECKED, {}).items()
-                   if to_date(k.split("|")[1]) >= today}
-        picks = pick_searches(cand_by_window, checked, n, today, cfg.get("serpapi_recheck_days", 2))
+                   if to_date(k.split("|")[0]) >= today}
+        # tek yön tarama: Aviasales'te görünmeyen kampanyalar için izleme listesini doğrudan sorgula
+        groups = cfg.get("oneway_watch_groups") or []
+        n_sweep = n // 2 + (1 if n % 2 and usage["used"] % 2 else 0) if groups else 0
+        picks = pick_searches(cand_by_window, checked, n - n_sweep, today, cfg.get("serpapi_recheck_days", 2))
+        out_days = sorted({w["out"] for w in windows if (w["out"] - today).days >= 1})
+        out_label = {}
+        for w in windows:
+            out_label.setdefault(w["out"], w["label"])
+        for i in range(n_sweep):
+            g = groups[(usage["used"] + i) % len(groups)]
+            # en uzun süredir bu grupla bakılmamış gidiş günü
+            day = min(out_days, key=lambda d: checked.get(f"{d}|None|{','.join(g)}", "0000-00-00"))
+            checked[f"{day}|None|{','.join(g)}"] = today.isoformat()
+            picks.append((0, day, None, out_label[day], g))
         print(f"SerpApi: bu çalışmada {n} arama hakkı, ay içinde {usage['used']} kullanıldı, "
               f"{len(cand_by_window)} aday pencere")
         sp, airports = SerpApi(serp_key, cfg), load_airports()
@@ -403,7 +452,7 @@ def main(api=None):
             # aranan şehirler için önbellek fırsatlarını canlı fiyatla değiştir
             searched = {airports.get(a, a) for a in arrs}
             for c in searched:
-                deals.pop(f"{c}|{out}|{back}", None)
+                deals.pop(deal_key(c, out, back), None)
             best = {}
             for r in res:
                 c = airports.get(r["airport"], r["airport"])
@@ -414,16 +463,19 @@ def main(api=None):
                 if country in cfg.get("exclude_countries", []):
                     continue
                 budget, region = budget_for(c, country, cfg)
-                if c not in history or r["price"] < history[c][6]:
+                if back is None:
+                    budget *= ow_ratio
+                elif c not in history or r["price"] < history[c][6]:
                     history[c] = [now, c, name, country, out, back, r["price"], r["airline"] + " (GF)"]
                 if r["price"] > budget:
                     continue
-                key = f"{c}|{out}|{back}"
+                key = deal_key(c, out, back)
                 deals[key] = {
                     "key": key, "origin": origin, "dest": c, "city_name": name,
                     "price": r["price"], "budget": budget, "region": region, "label": label,
                     "out": out, "back": back, "airline": r["airline"],
-                    "kind": f"✅ Google Flights canlı · {r['flight_no']}", "link": r["url"], "live": True,
+                    "kind": ("✅ Google Flights canlı" + (" · tek yön" if back is None else "")
+                             + f" · {r['flight_no']}"), "link": r["url"], "live": True,
                 }
         save_usage(SERP_USAGE, usage)
         SERP_CHECKED.write_text(json.dumps(checked, indent=1))

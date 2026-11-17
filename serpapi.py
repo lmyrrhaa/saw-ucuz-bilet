@@ -18,13 +18,16 @@ class SerpApi:
         self.key, self.cfg = key, cfg
 
     def round_trip(self, origin, arrivals, out, back):
+        """back=None ise tek yön arama yapar."""
         params = {
-            "engine": "google_flights", "api_key": self.key, "type": 1,
+            "engine": "google_flights", "api_key": self.key, "type": 2 if back is None else 1,
             "departure_id": origin, "arrival_id": ",".join(arrivals),
-            "outbound_date": out.isoformat(), "return_date": back.isoformat(),
+            "outbound_date": out.isoformat(),
             "currency": self.cfg["currency"].upper(), "hl": "tr", "gl": "tr",
             "stops": 1 if self.cfg["direct_only"] else 0, "sort_by": 2,
         }
+        if back is not None:
+            params["return_date"] = back.isoformat()
         r = requests.get(URL, params=params, timeout=90)
         r.raise_for_status()
         j = r.json()
@@ -73,7 +76,7 @@ def pick_searches(cand_by_window, checked, n, today, recheck_days, max_airports=
     """En umut verici (pencere, havalimanları) gruplarını seçer.
 
     cand_by_window: {(out, back, label): [(oran, havalimanı)]}  — oran = önbellek fiyatı / bütçe
-    checked: {"out|back": "YYYY-MM-DD"} — son SerpApi kontrol tarihi
+    checked: {"out|back": "YYYY-MM-DD"} — son SerpApi kontrol tarihi (tek yönde back=None)
     """
     ranked = []
     for (out, back, label), lst in cand_by_window.items():
@@ -83,5 +86,5 @@ def pick_searches(cand_by_window, checked, n, today, recheck_days, max_airports=
         lst = sorted(lst)[:max_airports]
         score = lst[0][0] - 0.02 * len(lst)  # en iyi oran + çok aday bonusu
         ranked.append((score, out, back, label, [a for _, a in lst]))
-    ranked.sort()
+    ranked.sort(key=lambda x: (x[0], x[1]))
     return ranked[:n]

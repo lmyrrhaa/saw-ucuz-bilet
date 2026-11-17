@@ -6,6 +6,8 @@ currency: eur
 market: tr              # Aviasales önbellek pazarı (tr = Türkiye'den yapılan aramalar)
 direct_only: true       # sadece aktarmasız uçuşlar
 one_way_combos: true    # gidiş-dönüşe ek olarak 2 ayrı tek yön bileti de topla
+one_way_alerts: true    # tek yön GİDİŞ fırsatlarını da bildir
+one_way_budget_ratio: 0.5   # tek yön bütçe = gidiş-dönüş bütçesinin yarısı (Berlin 120 → 60 €)
 pegasus: false           # Pegasus sitesi otomatik istekleri engelliyor (403) — kapalı
 pegasus_utc_hours: [5, 17]  # sadece bu çalışmalarda (TR 08:17 ve 20:17) — siteyi yormamak için
 pegasus_delay_sec: 0.3
@@ -17,6 +19,11 @@ runs_per_day: 8               # workflow'daki çalışma sayısı (06:00–01:00
 serpapi_max_per_run: 3
 serpapi_candidate_factor: 1.6 # önbellek fiyatı bütçenin 1.6 katına kadar olan şehirler kontrol edilir
 serpapi_recheck_days: 2       # aynı tarih çifti en erken 2 günde bir tekrar kontrol edilir
+# Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
+oneway_watch_groups:
+  - [BER, VIE, MUC, ZRH, PRG, BUD, ATH]
+  - [STN, LGW, CDG, ORY, FCO, BGY, AMS]
+  - [BCN, MAD, CPH, ARN, DUB, NCE, VCE]
 weekend_horizon_days: 180   # hafta sonları için kaç gün ileriye bakılsın
 holiday_horizon_days: 365   # resmi tatiller için
 renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse
