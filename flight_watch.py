@@ -140,7 +140,12 @@ def budget_for(city, country, cfg):
     if city in (cfg.get("city_budgets") or {}):
         return cfg["city_budgets"][city], "özel"
     reg = region_of(country, cfg)
-    return cfg["budgets"][reg], reg
+    budget = cfg["budgets"][reg]
+    if city in set(cfg.get("tier1_cities", [])):
+        return budget, f"{reg} · T1"
+    # Tier 2: bölge bütçesinin ekstra % altına inmeli
+    budget *= 1 - cfg.get("tier2_extra_discount_pct", 15) / 100
+    return budget, f"{reg} · T2"
 
 
 # ---------- bildirim ----------

@@ -20,6 +20,20 @@ budgets:
   asya:              340
   uzun_mesafe:       490
 
+# Tier 1: büyük/ünlü şehirler (IATA şehir kodu) → bölge bütçesi aynen geçerli.
+# Listede olmayan her şehir Tier 2 sayılır → bütçenin %tier2_extra_discount_pct altına inmesi gerekir.
+tier2_extra_discount_pct: 15
+tier1_cities:
+  # Avrupa
+  [LON, PAR, ROM, MIL, VCE, FLR, NAP, BCN, MAD, LIS, AMS, BER, MUC, FRA, VIE, PRG, BUD,
+   ATH, BRU, DUB, EDI, CPH, STO, OSL, HEL, ZRH, GVA, WAW, KRK, NCE, ATH,
+  # Asya / Uzak Doğu
+   BKK, HKT, USM, CNX, TYO, OSA, SEL, SIN, HKG, KUL, DPS, SGN, HAN, BJS, SHA, TPE, MLE, DEL,
+  # Orta Doğu / Afrika
+   DXB, DOH, CAI, RAK,
+  # Amerika
+   NYC, LAX, MIA, SFO, CHI, MEX, CUN, RIO]
+
 # İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
 city_budgets: {}
 #  PAR: 80
