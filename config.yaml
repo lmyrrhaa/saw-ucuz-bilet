@@ -15,6 +15,8 @@ pegasus_delay_sec: 0.3
 # SerpApi (Google Flights, canlı fiyat) — ana kaynak. Aviasales önbelleği aday bulur, SerpApi doğrular.
 serpapi: true
 serpapi_monthly_quota: 250    # ücretsiz plan; ücretli plana geçersen artır (Starter: 1000)
+serpapi_reset_day: 17         # SerpApi kotası hesabın açıldığı gün yenilenir (17 Kasım)
+serpapi_reserve: 10           # elle denemeler için ayrılan pay
 runs_per_day: 8               # workflow'daki çalışma sayısı (06:00–01:00 arası)
 serpapi_max_per_run: 3
 serpapi_candidate_factor: 1.6 # önbellek fiyatı bütçenin 1.6 katına kadar olan şehirler kontrol edilir

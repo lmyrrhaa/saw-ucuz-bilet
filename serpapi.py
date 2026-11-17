@@ -50,18 +50,32 @@ class SerpApi:
 
 
 # ---------- kota ----------
+def _cycle(now, reset_day):
+    """SerpApi kotası hesap açılış gününde yenilenir: (dönem başı, sonraki dönem başı)."""
+    def mk(y, m):
+        d = min(reset_day, calendar.monthrange(y, m)[1])
+        return dt.date(y, m, d)
+    today = now.date()
+    start = mk(today.year, today.month)
+    if today < start:
+        y, m = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)
+        start = mk(y, m)
+    y, m = (start.year, start.month + 1) if start.month < 12 else (start.year + 1, 1)
+    return start, mk(y, m)
+
+
 def allowance(usage_path, cfg, now):
-    """Bu çalışmada kaç arama yapılabilir (aylık kotayı kalan çalışmalara eşit böler)."""
-    month = now.strftime("%Y-%m")
+    """Bu çalışmada kaç arama yapılabilir (dönem kotasını kalan çalışmalara eşit böler)."""
+    start, nxt = _cycle(now, cfg.get("serpapi_reset_day", 1))
     try:
         u = json.loads(usage_path.read_text())
     except Exception:
         u = {}
-    if u.get("month") != month:
-        u = {"month": month, "used": 0}
-    quota = cfg.get("serpapi_monthly_quota", 250)
+    if u.get("month") != start.isoformat():
+        u = {"month": start.isoformat(), "used": 0}
+    quota = cfg.get("serpapi_monthly_quota", 250) - cfg.get("serpapi_reserve", 10)
     remaining = max(0, quota - u["used"])
-    days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
+    days_left = max(1, (nxt - now.date()).days)
     runs_left = max(1, days_left * cfg.get("runs_per_day", 8))
     n = round(remaining / runs_left) or (1 if remaining > runs_left / 2 else 0)
     return min(n, remaining, cfg.get("serpapi_max_per_run", 3)), u
