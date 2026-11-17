@@ -1,0 +1,62 @@
+# SAW Ucuz Bilet Avcısı — ayarlar
+# Fiyatlar: gidiş-dönüş, kişi başı, EUR. Değiştirip commit'lemen yeterli.
+
+origin: SAW
+currency: eur
+market: tr              # Aviasales önbellek pazarı (tr = Türkiye'den yapılan aramalar)
+direct_only: true       # sadece aktarmasız uçuşlar
+weekend_horizon_days: 180   # hafta sonları için kaç gün ileriye bakılsın
+holiday_horizon_days: 365   # resmi tatiller için
+renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse
+max_alerts_per_run: 15  # spam olmasın
+max_per_city: 2         # her çalışmada aynı şehirden en fazla 2 bildirim
+
+# Bölge bütçeleri (EUR, gidiş-dönüş). Ülke bölgede yoksa "uzun_mesafe" sayılır.
+budgets:
+  balkan_yakin:      60
+  orta_bati_avrupa:  90
+  uzak_avrupa:       110
+  ortadogu_kafkasya_kafrika: 110
+  asya:              340
+  uzun_mesafe:       490
+
+# İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
+city_budgets: {}
+#  PAR: 80
+#  TYO: 400
+
+# Ülke → bölge eşlemesi (ISO-2)
+regions:
+  balkan_yakin: [GR, BG, RS, MK, AL, ME, BA, XK, RO, MD, CY]
+  orta_bati_avrupa: [DE, AT, CH, NL, BE, LU, FR, IT, CZ, SK, PL, HU, HR, SI, MT, DK, LT, LV, EE]
+  uzak_avrupa: [GB, IE, ES, PT, NO, SE, FI, IS]
+  ortadogu_kafkasya_kafrika: [GE, AM, AZ, RU, IL, JO, LB, SA, AE, QA, BH, KW, OM, IQ, IR, EG, LY, TN, DZ, MA]
+  asya: [KZ, UZ, KG, TJ, TM, AF, PK, IN, LK, MV, NP, BD, TH, MY, SG, ID, VN, KH, LA, MM, PH, CN, HK, MO, TW, KR, JP, MN]
+
+exclude_countries: [TR]   # yurt içi hariç
+
+# Hafta sonu kalıpları: [gidiş günü, dönüş günü]  (0=Pzt ... 6=Paz)
+weekend_patterns:
+  - {name: "Cum-Paz",  out: 4, back: 6}
+  - {name: "Cmt-Paz",  out: 5, back: 6}
+  - {name: "Cum-Pzt",  out: 4, back: 0}
+  - {name: "Prş-Paz",  out: 3, back: 6}
+
+# Resmi tatil + köprü pencereleri (gidiş, dönüş). İzin günü sayısı bilgi amaçlı.
+holiday_windows:
+  - {name: "Yılbaşı (izinsiz)",            out: 2026-12-31, back: 2027-01-03, leave: 0}
+  - {name: "Yılbaşı uzun",                 out: 2026-12-26, back: 2027-01-03, leave: 4}
+  - {name: "Ramazan Bayramı 9 gün",        out: 2027-03-06, back: 2027-03-14, leave: 2}
+  - {name: "Ramazan Bayramı (arife→Paz)",  out: 2027-03-08, back: 2027-03-14, leave: 1}
+  - {name: "Ramazan Bayramı kısa",         out: 2027-03-09, back: 2027-03-11, leave: 0}
+  - {name: "23 Nisan uzun hafta sonu",     out: 2027-04-23, back: 2027-04-25, leave: 0}
+  - {name: "23 Nisan +Prş",                out: 2027-04-22, back: 2027-04-25, leave: 1}
+  - {name: "1 Mayıs hafta sonu",           out: 2027-04-30, back: 2027-05-02, leave: 1}
+  - {name: "Kurban Bayramı (izinsiz)",     out: 2027-05-15, back: 2027-05-19, leave: 0}
+  - {name: "Kurban Bayramı 9 gün",         out: 2027-05-15, back: 2027-05-23, leave: 2}
+  - {name: "Kurban Bayramı Cuma çıkış",    out: 2027-05-14, back: 2027-05-23, leave: 3}
+  - {name: "15 Temmuz uzun hafta sonu",    out: 2027-07-15, back: 2027-07-18, leave: 1}
+  - {name: "30 Ağustos uzun hafta sonu",   out: 2027-08-28, back: 2027-08-30, leave: 0}
+  - {name: "30 Ağustos +Cuma",             out: 2027-08-27, back: 2027-08-30, leave: 1}
+  - {name: "29 Ekim uzun hafta sonu",      out: 2027-10-29, back: 2027-10-31, leave: 0}
+  - {name: "29 Ekim +Prş",                 out: 2027-10-28, back: 2027-10-31, leave: 1}
