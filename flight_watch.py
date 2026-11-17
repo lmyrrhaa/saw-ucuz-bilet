@@ -131,13 +131,22 @@ class Api:
                        "departure_at": out.isoformat(), "return_at": back.isoformat(),
                        "one_way": "false"}, f"RT {out}->{back}")
 
-    def one_way_out(self, day):   # SAW -> her yer
-        return api_get(self.token, {**self.common, "origin": self.cfg["origin"],
-                       "departure_at": day.isoformat(), "one_way": "true"}, f"OW out {day}")
+    def _month_pages(self, side, month):
+        rows = []
+        for page in range(1, self.cfg.get("one_way_max_pages", 5) + 1):
+            data = api_get(self.token, {**self.common, side: self.cfg["origin"],
+                           "departure_at": month, "one_way": "true", "page": page},
+                           f"OW {side} {month} p{page}")
+            rows += data
+            if len(data) < 1000:
+                break
+        return rows
 
-    def one_way_back(self, day):  # her yer -> SAW
-        return api_get(self.token, {**self.common, "destination": self.cfg["origin"],
-                       "departure_at": day.isoformat(), "one_way": "true"}, f"OW back {day}")
+    def one_way_out(self, month):   # SAW -> her yer, ay bazında
+        return self._month_pages("origin", month)
+
+    def one_way_back(self, month):  # her yer -> SAW, ay bazında
+        return self._month_pages("destination", month)
 
 
 # ---------- bütçe ----------
@@ -220,26 +229,28 @@ def main(api=None):
     ow_out, ow_back = {}, {}
     raw = {"out": 0, "back": 0, "back_dest_airports": {}}
     if cfg.get("one_way_combos", True):
-        for day in sorted({w["out"] for w in windows}):
-            m = {}
-            for it in api.one_way_out(day):
+        months = sorted({d.strftime("%Y-%m") for w in windows for d in (w["out"], w["back"])})
+        need_out = {w["out"] for w in windows}
+        need_back = {w["back"] for w in windows}
+        for mo in months:
+            for it in api.one_way_out(mo):
                 raw["out"] += 1
-                if it.get("origin_airport") == origin and direct_ok(it, "transfers"):
-                    c = it["destination"]
-                    if c not in m or it["price"] < m[c]["price"]:
-                        m[c] = it
-            ow_out[day] = m
-        for day in sorted({w["back"] for w in windows}):
-            m = {}
-            for it in api.one_way_back(day):
+                day = to_date(it["departure_at"][:10])
+                if day not in need_out or it.get("origin_airport") != origin or not direct_ok(it, "transfers"):
+                    continue
+                m, c = ow_out.setdefault(day, {}), it["destination"]
+                if c not in m or it["price"] < m[c]["price"]:
+                    m[c] = it
+            for it in api.one_way_back(mo):
                 raw["back"] += 1
                 da = it.get("destination_airport")
                 raw["back_dest_airports"][da] = raw["back_dest_airports"].get(da, 0) + 1
-                if it.get("destination_airport") == origin and direct_ok(it, "transfers"):
-                    c = it["origin"]
-                    if c not in m or it["price"] < m[c]["price"]:
-                        m[c] = it
-            ow_back[day] = m
+                day = to_date(it["departure_at"][:10])
+                if day not in need_back or da != origin or not direct_ok(it, "transfers"):
+                    continue
+                m, c = ow_back.setdefault(day, {}), it["origin"]
+                if c not in m or it["price"] < m[c]["price"]:
+                    m[c] = it
         print(f"tek yön ham: {raw['out']} gidiş, {raw['back']} dönüş {raw['back_dest_airports']}")
         print(f"tek yön filtreli: {sum(map(len, ow_out.values()))} gidiş, "
               f"{sum(map(len, ow_back.values()))} dönüş")
@@ -257,7 +268,6 @@ def main(api=None):
                             "kind": "gidiş-dönüş",
                             "link": "https://www.aviasales.com" + it.get("link", "")}
         outs, backs = ow_out.get(w["out"], {}), ow_back.get(w["back"], {})
-        n_combo_win = 0
         for c in outs.keys() & backs.keys():
             a, b = outs[c], backs[c]
             p = float(a["price"]) + float(b["price"])
