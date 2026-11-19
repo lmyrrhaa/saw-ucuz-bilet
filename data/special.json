@@ -1,12 +1,12 @@
 {
  "Viyana/Budapeşte/Prag → SAW (26–28 Ara, tek yön)": {
   "best": [
-   "VIE",
-   "2026-12-28",
-   7276.0
+   "PRG",
+   "2026-12-26",
+   5885.0
   ],
-  "detail": "Pegasus Hava Yolları PC904 14:50",
-  "sent_price": 7276.0,
+  "detail": "Pegasus PC304 10:30",
+  "sent_price": 5885.0,
   "sent_day": "2026-11-19"
  }
 }
