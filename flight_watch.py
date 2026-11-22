@@ -631,9 +631,18 @@ def main(api=None):
     def block(best, others, rate):
         txt = fmt_deal(best, rate)
         if others:
-            more = " · ".join(f"{o['out']:%d.%m}" + (f"–{o['back']:%d.%m}" if o["back"] else "")
-                              + f" {o['price']:.0f}€" for o in others[:3])
-            txt += f"\n➕ {len(others)} tarih daha: {more}" + (" …" if len(others) > 3 else "")
+            lines = []
+            for o in others[: cfg.get("max_dates_per_city", 30)]:
+                if o["back"]:
+                    lines.append(f"{o['out']:%d.%m} {WEEKDAYS_TR[o['out'].weekday()]} → "
+                                 f"{o['back']:%d.%m} {WEEKDAYS_TR[o['back'].weekday()]} · "
+                                 f"{(o['back'] - o['out']).days} gece · <b>{o['price']:.0f} €</b>")
+                else:
+                    lines.append(f"{o['out']:%d.%m} {WEEKDAYS_TR[o['out'].weekday()]} · <b>{o['price']:.0f} €</b>")
+            extra = len(others) - len(lines)
+            txt += (f"\n<blockquote expandable>➕ <b>{len(others)} tarih daha</b>\n"
+                    + "\n".join(lines) + (f"\n… ve {extra} tarih daha" if extra > 0 else "")
+                    + "</blockquote>")
         return txt + "\n\n"
 
     def send_groups(header, groups, rate):
