@@ -33,7 +33,7 @@ ignav_max_age_hours: 170
 special_refresh_hours: 8     # özel takip 8 saatte bir yenilenir (~12 istek/gün)
 # Kısa mesafe şehirleri (şehir kodu; şehrin bütün havalimanları dahil) — SAW kalkışlı, aktarmasız
 ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, FLR, BCN,
-                 MAD, LIS, SVQ, CPH, STO, OSL, HEL, RIX, WAW, RAK, TBS, BAK]
+                 MAD, LIS, SVQ, CPH, STO, OSL, HEL, RIX, WAW, RAK, TBS, GYD]
 
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
 long_haul:
