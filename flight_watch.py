@@ -25,7 +25,7 @@ import yaml
 
 from pegasus import Pegasus, month_chunks
 from serpapi import SerpApi, allowance, pick_searches, save_usage
-from ignav import run as ignav_run, special_watches
+from ignav import run as ignav_run, special_watches, long_haul
 
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
@@ -38,6 +38,8 @@ META_FILE = ROOT / "data" / "meta.json"
 IGNAV_USAGE = ROOT / "data" / "ignav_usage.json"
 IGNAV_CACHE = ROOT / "data" / "ignav_cache.json"
 SPECIAL_STATE = ROOT / "data" / "special.json"
+LONGHAUL_CACHE = ROOT / "data" / "longhaul_cache.json"
+PENDING_FILE = ROOT / "data" / "pending.json"
 
 API = "https://api.travelpayouts.com/aviasales/v3/prices_for_dates"
 CITIES_URL = "https://api.travelpayouts.com/data/en/cities.json"
@@ -193,14 +195,14 @@ class Api:
                        "currency": cfg["currency"], "market": cfg["market"]}
 
     def round_trip(self, out, back):
-        return api_get(self.token, {**self.common, "origin": self.cfg["origin"],
+        return api_get(self.token, {**self.common, "origin": self.cfg.get("search_origin", self.cfg["origin"]),
                        "departure_at": out.isoformat(), "return_at": back.isoformat(),
                        "one_way": "false"}, f"RT {out}->{back}")
 
     def _month_pages(self, side, month):
         rows = []
         for page in range(1, self.cfg.get("one_way_max_pages", 5) + 1):
-            data = api_get(self.token, {**self.common, side: self.cfg["origin"],
+            data = api_get(self.token, {**self.common, side: self.cfg.get("search_origin", self.cfg["origin"]),
                            "departure_at": month, "one_way": "true", "page": page},
                            f"OW {side} {month} p{page}")
             rows += data
@@ -237,6 +239,7 @@ def budget_for(city, country, cfg):
 
 # ---------- bildirim ----------
 def gflights_link(origin, dest, out, back):
+    origin = "Istanbul" if origin == "IST" else origin
     q = (f"Flights from {origin} to {dest} on {out} through {back}" if back
          else f"One way flights from {origin} to {dest} on {out}")
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
@@ -297,7 +300,9 @@ def main(api=None):
 
     windows = build_windows(cfg, today)
     print(f"{len(windows)} tarih penceresi taranıyor…")
-    origin = cfg["origin"]
+    origin = cfg["origin"]                       # Ignav kısa mesafe kalkışı (SAW)
+    search_origin = cfg.get("search_origin", origin)  # Aviasales/Google: IST = SAW + İstanbul Havalimanı
+    origins_ok = set(cfg.get("origin_airports", [origin]))
 
     def direct_ok(it, *keys):
         return not cfg["direct_only"] or not any(it.get(k, 0) for k in keys)
@@ -313,7 +318,7 @@ def main(api=None):
             for it in api.one_way_out(mo):
                 raw["out"] += 1
                 day = to_date(it["departure_at"][:10])
-                if day not in need_out or it.get("origin_airport") != origin or not direct_ok(it, "transfers"):
+                if day not in need_out or it.get("origin_airport") not in origins_ok or not direct_ok(it, "transfers"):
                     continue
                 m, c = ow_out.setdefault(day, {}), it["destination"]
                 if c not in m or it["price"] < m[c]["price"]:
@@ -323,7 +328,7 @@ def main(api=None):
                 da = it.get("destination_airport")
                 raw["back_dest_airports"][da] = raw["back_dest_airports"].get(da, 0) + 1
                 day = to_date(it["departure_at"][:10])
-                if day not in need_back or da != origin or not direct_ok(it, "transfers"):
+                if day not in need_back or da not in origins_ok or not direct_ok(it, "transfers"):
                     continue
                 m, c = ow_back.setdefault(day, {}), it["origin"]
                 if c not in m or it["price"] < m[c]["price"]:
@@ -346,7 +351,7 @@ def main(api=None):
     for w in windows:
         cands = {}  # şehir -> en ucuz seçenek
         for it in api.round_trip(w["out"], w["back"]):
-            if it.get("origin_airport", origin) != origin or not direct_ok(it, "transfers", "return_transfers"):
+            if it.get("origin_airport", origin) not in origins_ok or not direct_ok(it, "transfers", "return_transfers"):
                 continue
             c = it["destination"]
             if c not in cands or it["price"] < cands[c]["price"]:
@@ -389,7 +394,7 @@ def main(api=None):
                 continue
             key = f"{dest}|{w['out']}|{w['back']}"
             deals[key] = {
-                "key": key, "origin": origin, "dest": dest, "city_name": name,
+                "key": key, "origin": search_origin, "dest": dest, "city_name": name,
                 "price": price, "budget": budget, "region": region, "label": w["label"],
                 "out": w["out"], "back": w["back"], "airline": cd["airline"],
                 "kind": cd["kind"] + " · önbellek, doğrulanmadı", "link": cd["link"], "live": False,
@@ -415,7 +420,7 @@ def main(api=None):
                     continue
                 key = deal_key(c, day, None)
                 deals[key] = {
-                    "key": key, "origin": origin, "dest": c, "city_name": name,
+                    "key": key, "origin": search_origin, "dest": c, "city_name": name,
                     "price": price, "budget": budget, "region": region, "label": out_label[day],
                     "out": day, "back": None, "airline": it.get("airline", ""),
                     "kind": "tek yön · önbellek, doğrulanmadı",
@@ -424,10 +429,12 @@ def main(api=None):
 
     # ---------- Ignav: AJet/Pegasus dahil günlük fiyat takvimi (kampanya avcısı) ----------
     ig_key = os.getenv("IGNAV_KEY", "")
-    special_res = []
+    special_res, lh_res = [], []
     if ig_key and cfg.get("ignav", True):
         special_res, sp_used = special_watches(cfg, ig_key, IGNAV_USAGE, SPECIAL_STATE)
-        igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE, reserved=sp_used)
+        lh_res, lh_used = long_haul(cfg, ig_key, today, IGNAV_USAGE, LONGHAUL_CACHE)
+        igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE,
+                        reserved=sp_used + lh_used)
         rate_try = eur_try()
         if not rate_try:
             print("[uyarı] EUR/TRY kuru alınamadı, Ignav fiyatları kullanılamıyor", file=sys.stderr)
@@ -455,17 +462,17 @@ def main(api=None):
                 if key in deals and deals[key].get("live") and deals[key]["price"] <= price:
                     return
                 deals[key] = {
-                    "key": key, "origin": origin, "dest": c, "city_name": name, "price": price,
+                    "key": key, "origin": search_origin, "dest": c, "city_name": name, "price": price,
                     "budget": budget, "region": region, "label": label, "out": out, "back": back,
                     "airline": airline, "kind": kind, "live": True, "src": "ignav",
-                    "link": gflights_link(origin, c, out, back),
+                    "link": gflights_link(search_origin, c, out, back),
                 }
 
             def skip(c, country):
                 return country in cfg.get("exclude_countries", []) or c in cfg.get("exclude_cities", [])
 
             # tek yön gidiş
-            for day, m in igd["out"].items():
+            for day, m in (igd["out"].items() if cfg.get("one_way_alerts", True) else []):
                 if day not in ow_label:
                     continue
                 for c, (price, ap, ts) in by_city(m).items():
@@ -492,6 +499,18 @@ def main(api=None):
                         add_deal(c, w["out"], w["back"], p, budget, region, w["label"],
                                  f"🟢 Ignav canlı takvim · {po[c][0]:.0f}€ + {pb[c][0]:.0f}€ "
                                  f"({age_txt(min(po[c][2], pb[c][2]))})")
+            # uzun mesafe gidiş-dönüş (İstanbul'un iki havalimanı, 1 aktarmaya kadar)
+            for c, o_d, b_d, p_try, ts, label in lh_res:
+                name, country = cities.get(c, [c, None])
+                if skip(c, country):
+                    continue
+                p = p_try / rate_try
+                budget, region = budget_for(c, country, cfg)
+                if c not in history or p < history[c][6]:
+                    history[c] = [now, c, name, country, o_d, b_d, round(p, 2), "Ignav uzun"]
+                if p <= budget:
+                    add_deal(c, o_d, b_d, p, budget, region, label,
+                             f"🟢 Ignav canlı takvim · gidiş-dönüş ({age_txt(ts)})")
 
     # ---------- SerpApi / Google Flights: canlı doğrulama (ana kaynak) ----------
     serp_key = os.getenv("SERPAPI_KEY", "")
@@ -519,7 +538,7 @@ def main(api=None):
         sp, airports = SerpApi(serp_key, cfg), load_airports()
         for _score, out, back, label, arrs in picks:
             try:
-                res = sp.round_trip(origin, arrs, out, back)
+                res = sp.round_trip(",".join(sorted(origins_ok)), arrs, out, back)
             except Exception as e:
                 print(f"[uyarı] SerpApi {out}->{back} {arrs}: {e}", file=sys.stderr)
                 continue
@@ -550,7 +569,7 @@ def main(api=None):
                     continue
                 key = deal_key(c, out, back)
                 deals[key] = {
-                    "key": key, "origin": origin, "dest": c, "city_name": name,
+                    "key": key, "origin": search_origin, "dest": c, "city_name": name,
                     "price": r["price"], "budget": budget, "region": region, "label": label,
                     "out": out, "back": back, "airline": r["airline"],
                     "kind": ("✅ Google Flights canlı" + (" · tek yön" if back is None else "")
@@ -559,105 +578,110 @@ def main(api=None):
         save_usage(SERP_USAGE, usage)
         SERP_CHECKED.write_text(json.dumps(checked, indent=1))
 
-    # yeni veya belirgin şekilde ucuzlamış olanlar
+    # ---------- bildirim: canlı fırsatlar günde 2 özet + çok ucuzlar anında; Aviasales ayrı özet ----------
     drop = 1 - cfg["renotify_drop_pct"] / 100
-    fresh = []
+    instant_ratio = 1 - cfg.get("instant_below_budget_pct", 40) / 100
+    tr_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+    manual = os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    digest_now = manual or tr_now.hour in cfg.get("digest_hours_tr", [9, 21])
+
+    def ser(d):
+        return {**{k: v for k, v in d.items() if k not in ("out", "back")},
+                "out": d["out"].isoformat(), "back": d["back"].isoformat() if d["back"] else None}
+
+    def deser(v):
+        return {**v, "out": to_date(v["out"]), "back": to_date(v["back"]) if v.get("back") else None}
+
+    pending = {}
+    for k, v in load_json(PENDING_FILE, {}).items():
+        if to_date(v["out"]) <= today:
+            continue
+        if v.get("src") == "ignav":          # Ignav önbelleği her çalışmada güncel: fiyatı eşitle ya da düşür
+            if k in deals and deals[k].get("src") == "ignav":
+                pending[k] = ser(deals[k])
+        elif (dt.datetime.now(dt.timezone.utc)
+              - dt.datetime.fromisoformat(v.get("found", "2000-01-01T00:00+00:00"))).total_seconds() < 86400:
+            pending[k] = v                    # Google doğrulaması 24 saat geçerli
+    cached_new = []
     for k, d in deals.items():
         prev = state.get(k)
-        if prev is None or d["price"] <= prev * drop:
-            d["prev"] = prev
-            fresh.append(d)
-    # Aviasales (doğrulanmamış) fırsatları en fazla 6 saatte bir, o anki ilk bildirime eklenir
+        if prev is not None and d["price"] > prev * drop:
+            continue
+        d["prev"] = prev
+        if d.get("live"):
+            if k not in pending or d["price"] <= pending[k]["price"]:
+                pending[k] = {**ser(d), "found": pending.get(k, {}).get(
+                    "found", dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"))}
+        else:
+            cached_new.append(d)
+
+    def grouped(items):
+        """şehir başına en iyi fırsat + diğer tarihler"""
+        by = {}
+        for d in items:
+            by.setdefault(d["dest"], []).append(d)
+        out = []
+        for lst in by.values():
+            lst.sort(key=lambda d: d["price"])
+            out.append((lst[0], lst[1:]))
+        out.sort(key=lambda g: g[0]["price"] / g[0]["budget"])
+        return out[: cfg.get("max_cities_per_message", 15)]
+
+    def block(best, others, rate):
+        txt = fmt_deal(best, rate)
+        if others:
+            more = " · ".join(f"{o['out']:%d.%m}" + (f"–{o['back']:%d.%m}" if o["back"] else "")
+                              + f" {o['price']:.0f}€" for o in others[:3])
+            txt += f"\n➕ {len(others)} tarih daha: {more}" + (" …" if len(others) > 3 else "")
+        return txt + "\n\n"
+
+    def send_groups(header, groups, rate):
+        chunk = header
+        for best, others in groups:
+            b_txt = block(best, others, rate)
+            if len(chunk) + len(b_txt) > 3800:   # Telegram 4096 karakter sınırı
+                send_telegram(chunk)
+                chunk = ""
+            chunk += b_txt
+            for d in [best] + others:
+                state[d["key"]] = d["price"]
+        send_telegram(chunk)
+
+    live_all = [deser(v) for v in pending.values()]
+    instant = [d for d in live_all if d["price"] <= d["budget"] * instant_ratio]
+    to_send = live_all if digest_now else instant
+    rate = eur_try() if (to_send or cached_new) else None
+    sent_any = False
+    if to_send:
+        groups = grouped(to_send)
+        header = (f"🔔 <b>Günlük özet — {len(groups)} şehir</b>\n" if digest_now
+                  else f"⚡ <b>Çok ucuz fırsat — {len(groups)} şehir</b>\n")
+        send_groups(header, groups, rate)
+        for best, others in groups:
+            for d in [best] + others:
+                pending.pop(d["key"], None)
+        if digest_now:   # özete sığmayanlar da gönderilmiş sayılır, bir sonraki özete taşınmaz
+            pending = {}
+        sent_any = True
+
+    # Aviasales (doğrulanmamış): ayrı mesaj, en fazla 6 saatte bir
     meta = load_json(META_FILE, {})
     gap_h = cfg.get("aviasales_digest_hours", 6)
     last = meta.get("aviasales_last_sent")
     now_utc = dt.datetime.now(dt.timezone.utc)
     cached_ok = not last or (now_utc - dt.datetime.fromisoformat(last)).total_seconds() >= gap_h * 3600
-    if not cached_ok:
-        fresh = [d for d in fresh if d.get("live")]
-
-    # en iyi fırsat = bütçeye göre en düşük oran (canlı olanlar önce)
-    fresh.sort(key=lambda d: (not d.get("live"), d["price"] / d["budget"]))
-    per_city, picked = {}, []
-    for d in fresh:  # aynı şehir mesajı doldurmasın
-        if per_city.get(d["dest"], 0) < cfg.get("max_per_city", 2):
-            per_city[d["dest"]] = per_city.get(d["dest"], 0) + 1
-            picked.append(d)
-    fresh = picked[: cfg["max_alerts_per_run"]]
-    live = [d for d in fresh if d.get("live")]
-    cached = [d for d in fresh if not d.get("live")]
-
-    print(f"{len(deals)} bütçe altı uçuş, {len(live)} canlı + {len(cached)} önbellek bildirimi"
-          + ("" if cached_ok else f" (Aviasales özeti {gap_h} saatte bir, bekliyor)"))
-    # ---------- özel takipler (mesajın en altında) ----------
-    rate = eur_try() if (fresh or special_res) else None
-    sp_state = load_json(SPECIAL_STATE, {})
-    special_txt, special_news = "", False
-    tr_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
-    for w, prices, best, detail in special_res:
-        st = sp_state.setdefault(w["name"], {})
-        if not best or not rate:
-            continue
-        (o_best, d_best), p_best = best
-        st.update({"best": [o_best, d_best, p_best], "detail": detail})
-        eur = lambda p: p / rate
-        good = w.get("good_price_eur")
-        dd = dt.date.fromisoformat(d_best)
-        lines = [f"📌 <b>Özel takip: {w['name']}</b>",
-                 f"En uygun: <b>{o_best} {dd:%d.%m} {WEEKDAYS_TR[dd.weekday()]} — {eur(p_best):.0f} €</b> "
-                 f"(~{p_best:,.0f} TL)".replace(",", ".")
-                 + (f" · {detail}" if detail else "")
-                 + (" ✅ uygun" if good and eur(p_best) <= good else "")]
-        for o in w["origins"]:
-            row = [f"{dt.date.fromisoformat(d):%d.%m} {eur(p):.0f}€"
-                   for (oo, d), p in sorted(prices.items()) if oo == o]
-            lines.append(f"{o}: " + (" · ".join(row) if row else "aktarmasız uçuş yok"))
-        lines.append(f"<a href=\"{gflights_link(o_best, w['dest'], dd, None)}\">Google Flights</a>")
-        special_txt += "\n".join(lines) + "\n\n"
-        last_p, last_day = st.get("sent_price"), st.get("sent_day")
-        if (last_p is None or p_best <= last_p * 0.97
-                or (last_day != tr_now.date().isoformat() and tr_now.hour >= 8)):
-            special_news = True
-    if special_txt:
-        special_txt = "———\n" + special_txt
-
-    def mark_special_sent():
-        for w, prices, best, detail in special_res:
-            if best:
-                sp_state[w["name"]].update({"sent_price": best[1], "sent_day": tr_now.date().isoformat()})
-
-    if fresh:
-        chunk = ""
-        sections = []
-        if live:
-            sections.append((f"🔔 <b>{len(live)} canlı fırsat</b>\n", live))
-        if cached:
-            sections.append((f"📦 <b>Aviasales özeti — {len(cached)} fırsat (doğrulanmadı)</b>\n", cached))
-        for header, items in sections:
-            chunk += header
-            for d in items:
-                block = fmt_deal(d, rate) + "\n\n"
-                if len(chunk) + len(block) > 3800:   # Telegram 4096 karakter sınırı
-                    send_telegram(chunk)
-                    chunk = ""
-                chunk += block
-                state[d["key"]] = d["price"]
-        if special_txt:
-            if len(chunk) + len(special_txt) > 3800:
-                send_telegram(chunk)
-                chunk = ""
-            chunk += special_txt
-            mark_special_sent()
-        send_telegram(chunk)
-        if cached:
-            meta["aviasales_last_sent"] = now_utc.isoformat()
-    elif special_txt and (special_news or os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"):
-        send_telegram(special_txt)
-        mark_special_sent()
-    elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    if cached_new and cached_ok:
+        groups = grouped(cached_new)
+        send_groups(f"📦 <b>Aviasales özeti — {len(groups)} şehir (doğrulanmadı)</b>\n", groups, rate)
+        meta["aviasales_last_sent"] = now_utc.isoformat()
+        sent_any = True
+    if manual and not sent_any:
         send_telegram("ℹ️ Manuel tarama tamamlandı — şu an yeni fırsat yok.")
-    SPECIAL_STATE.write_text(json.dumps(sp_state, indent=1, ensure_ascii=False), encoding="utf-8")
-    META_FILE.parent.mkdir(exist_ok=True)
+
+    print(f"{len(deals)} bütçe altı uçuş · bekleyen canlı: {len(pending)} · "
+          f"gönderilen canlı: {len(to_send)} ({'özet' if digest_now else 'anlık'}) · "
+          f"Aviasales yeni: {len(cached_new)}" + ("" if cached_ok else " (6 saatlik bekleme)"))
+    PENDING_FILE.write_text(json.dumps(pending, indent=1, ensure_ascii=False), encoding="utf-8")
     META_FILE.write_text(json.dumps(meta, indent=1), encoding="utf-8")
 
     STATE_FILE.parent.mkdir(exist_ok=True)

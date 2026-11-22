@@ -1,12 +1,14 @@
 # SAW Ucuz Bilet Avcısı — ayarlar
 # Fiyatlar: gidiş-dönüş, kişi başı, EUR. Değiştirip commit'lemen yeterli.
 
-origin: SAW
+origin: SAW                     # Ignav kısa mesafe kalkışı (AJet/Pegasus burada)
+search_origin: IST              # Aviasales/Google Flights: IST şehir kodu = SAW + İstanbul Havalimanı
+origin_airports: [SAW, IST]
 currency: eur
 market: tr              # Aviasales önbellek pazarı (tr = Türkiye'den yapılan aramalar)
 direct_only: true       # sadece aktarmasız uçuşlar
 one_way_combos: true    # gidiş-dönüşe ek olarak 2 ayrı tek yön bileti de topla
-one_way_alerts: true    # tek yön GİDİŞ fırsatlarını da bildir
+one_way_alerts: false   # tek yön bildirimleri kapalı (tek yön fiyatlar sadece gidiş-dönüş hesabında)
 one_way_budget_ratio: 0.5   # tek yön bütçe = gidiş-dönüş bütçesinin yarısı (Berlin 120 → 60 €)
 pegasus: false           # Pegasus sitesi otomatik istekleri engelliyor (403) — kapalı
 pegasus_utc_hours: [5, 17]  # sadece bu çalışmalarda (TR 08:17 ve 20:17) — siteyi yormamak için
@@ -26,33 +28,39 @@ serpapi_recheck_days: 2       # aynı tarih çifti en erken 2 günde bir tekrar 
 ignav: true
 ignav_market: TR
 ignav_daily_requests: 160     # ~4.800 istek/ay ≈ 10 $/ay (1.000 istek = 2 $)
-ignav_refresh_hours: [20, 20, 68, 68, 160]  # bu ay ve gelecek ay her gün; +2/+3 ay 3 günde; sonrası haftada bir
+ignav_refresh_hours: [22, 44, 68, 68, 160]  # bu ay her gün, gelecek ay 2 günde, +2/+3 ay 3 günde, sonrası haftada bir
 ignav_max_age_hours: 170
 special_refresh_hours: 8     # özel takip 8 saatte bir yenilenir (~12 istek/gün)
-ignav_airports: [BER, MUC, FRA, HAM, CGN, DUS, VIE, ZRH, GVA, AMS, CRL, CDG, ORY, NCE, STN,
-                 LGW, MAN, DUB, FCO, BGY, VCE, NAP, BCN, MAD, CPH, ARN, PRG, BUD, ATH, SOF,
-                 BEG, TBS, GYD, DXB, SKD]
+# Kısa mesafe şehirleri (şehir kodu; şehrin bütün havalimanları dahil) — SAW kalkışlı, aktarmasız
+ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, FLR, BCN,
+                 MAD, LIS, SVQ, CPH, STO, OSL, HEL, RIX, WAW, RAK, TBS, BAK]
 
-# Özel takipler — normal sistemden ayrı, her mesajın en altında gösterilir (taramada ~4 Ignav isteği).
-# Fiyat %3 düşerse ya da günde bir kez (08:00 sonrası ilk tarama) tek başına da gönderilir.
-special_watches:
-  - name: "Viyana/Budapeşte/Prag → SAW (26–28 Ara, tek yön)"
-    origins: [VIE, BUD, PRG]
-    dest: SAW
-    dates: [2026-12-26, 2026-12-28]
-    max_stops: 0
-    good_price_eur: 100     # bunun altı "✅ uygun" diye işaretlenir
+# Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
+long_haul:
+  origin: IST
+  cities: [TYO, OSA, SEL, BKK, HKT, DPS, SIN, KUL, HAN, MLE, CMB, DXB, NYC, CUN, CPT]
+  stay_days: 9               # bayramların 9 günlük tatiliyle uyumlu
+  months_ahead: 7
+  max_stops: 1
+  daily_requests: 25
+  refresh_hours: 168         # her şehir-ay haftada bir yenilenir
+  windows:
+    - name: "23 Ağu – 5 Eyl tatili (14 gün)"
+      start: 2027-08-22      # gidiş 22–24 Ağustos arası, 13 gece
+      end: 2027-08-24
+      stay_days: 13
+      refresh_hours: 72
+
+special_watches: []
 
 # Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
-oneway_watch_groups:
-  - [BER, VIE, MUC, ZRH, PRG, BUD, ATH]
-  - [STN, LGW, CDG, ORY, FCO, BGY, AMS]
-  - [BCN, MAD, CPH, ARN, DUB, NCE, VCE]
+oneway_watch_groups: []    # tek yön bildirimleri kapalı olduğu için SerpApi tek yön taraması da kapalı
 weekend_horizon_days: 180   # hafta sonları için kaç gün ileriye bakılsın
 holiday_horizon_days: 365   # resmi tatiller için
-renotify_drop_pct: 5    # aynı uçuş için tekrar bildirim: fiyat en az %5 daha düşerse
-max_alerts_per_run: 15  # spam olmasın
-max_per_city: 2         # her çalışmada aynı şehirden en fazla 2 bildirim
+renotify_drop_pct: 10   # aynı uçuş için tekrar bildirim: fiyat en az %10 daha düşerse
+digest_hours_tr: [9, 21]      # canlı fırsatlar bu saatlerdeki taramada (09:05, 21:05) özet olarak gelir
+instant_below_budget_pct: 40  # bütçenin %40 altındaysa beklemeden hemen gönderilir
+max_cities_per_message: 15
 aviasales_digest_hours: 6   # doğrulanmamış Aviasales fırsatları en fazla bu kadar saatte bir gönderilir
 
 # Bölge bütçeleri (EUR, gidiş-dönüş, aktarmasız). Ülke bölgede yoksa "uzun_mesafe" sayılır.

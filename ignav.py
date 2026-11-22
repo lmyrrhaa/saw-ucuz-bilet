@@ -22,11 +22,13 @@ class Ignav:
         self.key, self.market = key, market
         self.calls = self.errors = 0
 
-    def cheapest(self, origin, dest, start, end, max_stops=0):
-        """{tarih: fiyat (piyasa para birimi) | None}"""
+    def cheapest(self, origin, dest, start, end, max_stops=0, stay_days=None):
+        """{gidiş tarihi: fiyat (piyasa para birimi) | None}; stay_days verilirse gidiş-dönüş fiyatı"""
         body = {"origin": origin, "destination": dest, "max_stops": max_stops,
                 "market": self.market, "adults": 1,
                 "departure_date_range": {"start": start.isoformat(), "end": end.isoformat()}}
+        if stay_days is not None:
+            body["stay_days"] = stay_days
         r = requests.post(URL, json=body, timeout=90,
                           headers={"X-Api-Key": self.key, "Content-Type": "application/json"})
         self.calls += 1
@@ -234,3 +236,89 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
                 continue
             out[direction].setdefault(dt.date.fromisoformat(date_s), {})[ap] = (p, ts)
     return out
+
+
+def long_haul(cfg, key, today, usage_path, cache_path):
+    """Uzun mesafe gidiş-dönüş: her şehir için aylık takvim (sabit kalış süresi) + özel pencereler.
+    Döner: ([(şehir, gidiş, dönüş, fiyat_try, ts, etiket)], kullanılan istek)"""
+    lh = cfg.get("long_haul") or {}
+    cities = lh.get("cities") or []
+    if not cities:
+        return [], 0
+    now = dt.datetime.now(dt.timezone.utc)
+    try:
+        cache = json.loads(cache_path.read_text())
+    except Exception:
+        cache = {}
+    prices, checked = cache.get("prices", {}), cache.get("checked", {})
+    try:
+        u = json.loads(usage_path.read_text())
+    except Exception:
+        u = {}
+    day = now.astimezone(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+    if u.get("day") != day:
+        u.update({"day": day, "used_day": 0})
+    u.setdefault("total", 0)
+    n = min(math.ceil(lh.get("daily_requests", 25) / cfg.get("runs_per_day", 7)),
+            cfg.get("ignav_daily_requests", 160) - u["used_day"])
+
+    # görevler: (anahtar, şehir, başlangıç, bitiş, kalış, yenileme_saat, etiket)
+    tasks = []
+    stay = lh.get("stay_days", 9)
+    for k in range(lh.get("months_ahead", 7)):
+        y, m = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1
+        ms = dt.date(y, m, 1)
+        start, end = month_block(ms, today)
+        if end < start:
+            continue
+        for c in cities:
+            tasks.append((f"lh|{c}|{ms:%Y-%m}|{stay}", c, start, end, stay,
+                          lh.get("refresh_hours", 168), f"🌏 Uzun mesafe · {stay} gece"))
+    for w in lh.get("windows") or []:
+        ws, we = dt.date.fromisoformat(str(w["start"])), dt.date.fromisoformat(str(w["end"]))
+        if we <= today:
+            continue
+        for c in cities:
+            tasks.append((f"lhw|{c}|{ws}|{w['stay_days']}", c, max(ws, today + dt.timedelta(days=1)), we,
+                          w["stay_days"], w.get("refresh_hours", 72), f"🏖 {w['name']}"))
+    due = []
+    for t in tasks:
+        last = checked.get(t[0])
+        age = (now - dt.datetime.fromisoformat(last)).total_seconds() / 3600 if last else 1e9
+        if age >= t[5]:
+            due.append((age / t[5], t))
+    due.sort(key=lambda x: -x[0])
+    ig = Ignav(key, cfg.get("ignav_market", "TR"))
+    for _r, (tk, c, start, end, st, _rh, label) in due[:max(0, n)]:
+        try:
+            res = ig.cheapest(lh.get("origin", "IST"), c, start, end, lh.get("max_stops", 1), st)
+        except Exception as e:
+            if "424" not in str(e):
+                print(f"[uyarı] Uzun mesafe {c} {start}: {e}", file=sys.stderr)
+            checked[tk] = now.isoformat(timespec="minutes")
+            continue
+        ts = now.isoformat(timespec="minutes")
+        checked[tk] = ts
+        prices[tk] = {"label": label, "stay": st, "ts": ts,
+                      "dates": {d: p for d, p in res.items() if p}}
+        time.sleep(0.2)
+    # süresi geçenleri temizle
+    for tk in list(prices):
+        prices[tk]["dates"] = {d: p for d, p in prices[tk]["dates"].items() if d > today.isoformat()}
+    cache_path.write_text(json.dumps({"prices": prices, "checked": checked}, separators=(",", ":")))
+    if ig.calls:
+        u["used_day"] += ig.calls
+        u["total"] += ig.calls
+        usage_path.write_text(json.dumps(u))
+    print(f"Ignav uzun mesafe: {ig.calls} istek, {len(due)} bekleyen görev")
+
+    out = []
+    max_age = lh.get("max_age_hours", 200)
+    for tk, v in prices.items():
+        if (now - dt.datetime.fromisoformat(v["ts"])).total_seconds() / 3600 > max_age:
+            continue
+        c = tk.split("|")[1]
+        for d, p in v["dates"].items():
+            o = dt.date.fromisoformat(d)
+            out.append((c, o, o + dt.timedelta(days=v["stay"]), p, v["ts"], v["label"]))
+    return out, ig.calls
