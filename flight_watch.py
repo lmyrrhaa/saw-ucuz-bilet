@@ -387,7 +387,8 @@ def main(api=None):
             budget, region = budget_for(dest, country, cfg)
             if dest not in history or price < history[dest][6]:
                 history[dest] = [now, dest, name, country, w["out"], w["back"], round(price, 2), cd["airline"]]
-            if price <= budget * factor and cd.get("airport"):
+            if (price <= budget * factor and cd.get("airport")
+                    and dest not in cfg.get("serpapi_exclude_cities", [])):
                 cand_by_window.setdefault((w["out"], w["back"], w["label"]), []).append(
                     (price / budget, cd["airport"]))
             if price > budget:

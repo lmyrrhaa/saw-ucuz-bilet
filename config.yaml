@@ -23,6 +23,7 @@ runs_per_day: 7               # cron-job.org: 00:05, 06:05, 09:05, 12:05, 15:05,
 serpapi_max_per_run: 3
 serpapi_candidate_factor: 1.6 # önbellek fiyatı bütçenin 1.6 katına kadar olan şehirler kontrol edilir
 serpapi_recheck_days: 2       # aynı tarih çifti en erken 2 günde bir tekrar kontrol edilir
+serpapi_exclude_cities: [ECN]  # Ercan: Google'a arama harcanmaz, sadece Aviasales'ten gelir
 # Ignav (AJet/Pegasus dahil canlı fiyat takvimi) — kampanya avcısı.
 # Her havalimanı için gidiş ve dönüş yönünde aylık 31 günlük takvim çekilir.
 ignav: true
