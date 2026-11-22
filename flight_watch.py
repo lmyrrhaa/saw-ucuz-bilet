@@ -852,6 +852,12 @@ def main(api=None):
 
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
+    # fiyat geçmişi 2 MB'ı geçerse son 90 günü tut
+    if HISTORY_FILE.exists() and HISTORY_FILE.stat().st_size > 2_000_000:
+        lines = HISTORY_FILE.read_text(encoding="utf-8").splitlines()
+        cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=90)).strftime("%Y-%m-%d")
+        HISTORY_FILE.write_text("\n".join([lines[0]] + [l for l in lines[1:] if l[:10] >= cutoff]) + "\n",
+                                encoding="utf-8")
     new_file = not HISTORY_FILE.exists()
     with HISTORY_FILE.open("a", newline="", encoding="utf-8") as f:
         wr = csv.writer(f)

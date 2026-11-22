@@ -14,6 +14,17 @@ import time
 import requests
 
 URL = "https://ignav.com/api/fares/cheapest-dates"
+
+
+def ts_short(t):
+    """Önbellek için kısa zaman damgası: 2611221853 (yyMMddHHmm, UTC)."""
+    return t.strftime("%y%m%d%H%M")
+
+
+def ts_parse(s):
+    if len(s) == 10 and s.isdigit():
+        return dt.datetime.strptime(s, "%y%m%d%H%M").replace(tzinfo=dt.timezone.utc)
+    return dt.datetime.fromisoformat(s)
 URL_OW = "https://ignav.com/api/fares/one-way"
 
 
@@ -152,7 +163,7 @@ def plan(cfg, need_out, need_back, checked, today, now):
                 want_h = intervals[min(ahead, len(intervals) - 1)]
                 key = f"{direction}|{ap}|{m:%Y-%m}"
                 last = checked.get(key)
-                age_h = (now - dt.datetime.fromisoformat(last)).total_seconds() / 3600 if last else 1e9
+                age_h = (now - ts_parse(last)).total_seconds() / 3600 if last else 1e9
                 if age_h >= want_h:
                     combos.append((age_h / want_h, ahead, direction, ap, m, key))
     combos.sort(key=lambda c: (-c[0], c[1]))
@@ -208,14 +219,20 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
             continue
         u["used_day"] += 1
         u["total"] += 1
-        ts = now.isoformat(timespec="minutes")
+        ts = ts_short(now)
         checked[ckey] = ts
         bucket = prices.setdefault(f"{direction}|{ap}", {})
         for date_s, p in res.items():
-            bucket[date_s] = [p, ts]
+            if p:
+                bucket[date_s] = [int(round(p)), ts]
+            else:
+                bucket.pop(date_s, None)      # o gün uçuş/fiyat yok: eski fiyatı da sil
         time.sleep(0.2)
 
-    # süresi geçmiş tarihleri temizle
+    # temizlik: geçmiş tarihler ve artık listede olmayan şehirler (dosya küçük kalsın)
+    keep = set(cfg.get("ignav_airports", []))
+    prices = {k: v for k, v in prices.items() if k.split("|")[1] in keep}
+    checked = {k: v for k, v in checked.items() if k.split("|")[1] in keep}
     for b in prices.values():
         for date_s in [k for k in b if k <= today.isoformat()]:
             del b[date_s]
@@ -231,10 +248,10 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
         for date_s, (p, ts) in b.items():
             if p is None:
                 continue
-            age = (now - dt.datetime.fromisoformat(ts)).total_seconds() / 3600
-            if age > max_age:
+            t = ts_parse(ts)
+            if (now - t).total_seconds() / 3600 > max_age:
                 continue
-            out[direction].setdefault(dt.date.fromisoformat(date_s), {})[ap] = (p, ts)
+            out[direction].setdefault(dt.date.fromisoformat(date_s), {})[ap] = (p, t.isoformat())
     return out
 
 
