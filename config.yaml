@@ -37,6 +37,7 @@ ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
                  MAD, STR, SVQ, CPH, STO, OSL, HEL, KUT, BUS, EVN, TBS, GYD]
 
 # Sabiha'dan aktarmasız uçuş olmayan şehirler İstanbul Havalimanı'ndan aranır
+ignav_origin_fallback: IST    # SAW'dan direkt uçuş yoksa (ücretsiz 424) aynı arama İstanbul Havalimanı'ndan yapılır
 ignav_origin_overrides: {FLR: IST}
 
 # Çok şehirli turlar: A şehrine uç, aradaki şehirleri trenle gez, B şehrinden dön (2 tek yön toplamı)
@@ -57,6 +58,24 @@ tours:
        route: "Kopenhag → Stockholm → Oslo"}
     - {name: "Kafkasya", cities: [TBS, BUS, KUT, EVN, GYD], budget: 140,
        route: "Bakü → Tiflis → Kutaisi → Batum"}
+    - {name: "Polonya", cities: [KRK, WAW, GDN, WRO], budget: 150,
+       route: "Krakov → Varşova → Gdańsk / Wrocław"}
+    - {name: "Portekiz", cities: [OPO, LIS, FAO], budget: 200,
+       route: "Porto → Lizbon → Faro"}
+    - {name: "Baltıklar", cities: [VNO, RIX, TLL], budget: 170,
+       route: "Vilnius → Riga → Tallinn (otobüs)"}
+    - {name: "İsviçre", cities: [ZRH, GVA, BSL], budget: 190,
+       route: "Zürih → Lucerne → Cenevre"}
+    - {name: "Güney Fransa", cities: [NCE, MRS, LYS], budget: 180,
+       route: "Nice → Marsilya → Lyon"}
+    - {name: "Sicilya", cities: [PMO, CTA], budget: 180,
+       route: "Palermo → Catania"}
+    - {name: "Güney İtalya", cities: [NAP, BRI], budget: 160,
+       route: "Napoli → Bari"}
+    - {name: "Balkan (Slovenya–Hırvatistan)", cities: [LJU, ZAG], budget: 140,
+       route: "Ljubljana → Zagreb (→ Trieste)"}
+    - {name: "Almanya + Avusturya", cities: [MUC, SZG, VIE], budget: 150,
+       route: "Münih → Salzburg → Viyana"}
 
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
 long_haul:

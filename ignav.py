@@ -228,8 +228,16 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
             continue
         org = (cfg.get("ignav_origin_overrides") or {}).get(ap, origin)
         o, d = (org, ap) if direction == "out" else (ap, org)
+        fb = cfg.get("ignav_origin_fallback")
         try:
-            res = ig.cheapest(o, d, start, end, 0 if cfg["direct_only"] else 1)
+            try:
+                res = ig.cheapest(o, d, start, end, 0 if cfg["direct_only"] else 1)
+            except Exception as e0:
+                # SAW'dan direkt uçuş yoksa (424, ücretsiz) aynı ayı İstanbul Havalimanı'ndan dene
+                if "424" not in str(e0) or not fb or org == fb:
+                    raise
+                o, d = (fb, ap) if direction == "out" else (ap, fb)
+                res = ig.cheapest(o, d, start, end, 0 if cfg["direct_only"] else 1)
         except Exception as e:
             if "424" in str(e):   # o tarihlerde uçuş/fiyat yok — faturalanmaz, bir dahaki periyotta tekrar bakılır
                 checked[ckey] = now.isoformat(timespec="minutes")
