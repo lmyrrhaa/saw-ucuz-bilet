@@ -44,7 +44,7 @@ ignav_origin_overrides: {FLR: IST}
 tours:
   allow_same_city: false
   windows:
-    - {name: "Ağustos tatili (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7}   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
+    - {name: "Shut-down (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7}   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
@@ -97,7 +97,7 @@ long_haul:
             KEF: 300}   # İzlanda: aktarmalı, 1 haftalık
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
-    - name: "23 Ağu – 5 Eyl tatili (14 gün)"
+    - name: "Shut-down 14 gün"
       start: 2027-08-22      # gidiş 22–24 Ağustos arası, 13 gece
       end: 2027-08-24
       stay_days: 13
@@ -175,6 +175,9 @@ weekend_patterns:
   - {name: "Prş-Paz",  out: 3, back: 6}
 
 # Resmi tatil + köprü pencereleri (gidiş, dönüş). İzin günü sayısı bilgi amaçlı.
+# Ağustos shut-down: bu aralıktaki fırsatlar Telegram'da ayrı başlıkla en altta listelenir
+shutdown: {start: 2027-08-21, end: 2027-09-05}
+
 holiday_windows:
   - {name: "Yılbaşı (izinsiz)",            out: 2026-12-31, back: 2027-01-03, leave: 0}
   - {name: "Yılbaşı uzun",                 out: 2026-12-26, back: 2027-01-03, leave: 4}

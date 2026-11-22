@@ -972,11 +972,24 @@ def main(api=None):
     to_send = live_all if digest_now else instant
     rate = eur_try() if (to_send or cached_new) else None
     sent_any = False
+    sd = cfg.get("shutdown") or {}
+    sd_s, sd_e = (to_date(sd["start"]), to_date(sd["end"])) if sd else (None, None)
+
+    def is_sd(d):     # tarihleri tamamen Ağustos shut-down dönemi içinde mi
+        return bool(sd) and d["out"] >= sd_s and (d["back"] or d["out"]) <= sd_e
+
+    def send_split(title, items):
+        """Normal fırsatlar üstte; shut-down tarihleri ayrı başlıkla en altta."""
+        norm, shut = grouped([d for d in items if not is_sd(d)]), grouped([d for d in items if is_sd(d)])
+        if norm:
+            send_groups(digest_header(title, norm), norm, rate)
+        if shut:
+            send_groups(digest_header(f"🏭 <b>SHUT-DOWN TARİHLERİ</b> · {sd_s.day} {MONTHS_TR[sd_s.month - 1]}"
+                                      f" – {sd_e.day} {MONTHS_TR[sd_e.month - 1]}", shut), shut, rate)
+        return norm + shut
+
     if to_send:
-        groups = grouped(to_send)
-        header = digest_header("🔔 <b>GÜNLÜK ÖZET</b>" if digest_now
-                               else "⚡ <b>ÇOK UCUZ FIRSAT</b>", groups)
-        send_groups(header, groups, rate)
+        groups = send_split("🔔 <b>GÜNLÜK ÖZET</b>" if digest_now else "⚡ <b>ÇOK UCUZ FIRSAT</b>", to_send)
         for best, others in groups:
             for d in [best] + others:
                 pending.pop(d["key"], None)
@@ -992,9 +1005,7 @@ def main(api=None):
     now_utc = dt.datetime.now(dt.timezone.utc)
     cached_ok = not last or (now_utc - dt.datetime.fromisoformat(last)).total_seconds() >= gap_h * 3600
     if cached_new and cached_ok:
-        groups = grouped(cached_new)
-        send_groups(digest_header("📦 <b>AVIASALES ÖZETİ</b> <i>(önbellek, doğrulanmadı)</i>", groups),
-                    groups, rate)
+        send_split("📦 <b>AVIASALES ÖZETİ</b> <i>(önbellek, doğrulanmadı)</i>", cached_new)
         meta["aviasales_last_sent"] = now_utc.isoformat()
         sent_any = True
     # tatil listesi bitmek üzereyse haftada bir hatırlat
