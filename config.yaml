@@ -33,8 +33,8 @@ ignav_refresh_hours: [22, 44, 68, 68, 160]  # bu ay her gün, gelecek ay 2 günd
 ignav_max_age_hours: 170
 special_refresh_hours: 8     # özel takip 8 saatte bir yenilenir (~12 istek/gün)
 # Kısa mesafe şehirleri (şehir kodu; şehrin bütün havalimanları dahil) — SAW kalkışlı, aktarmasız
-ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, FLR, BCN,
-                 MAD, LIS, SVQ, CPH, STO, OSL, HEL, RIX, WAW, RAK, TBS, GYD]
+ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
+                 MAD, STR, SVQ, CPH, STO, OSL, HEL, KUT, BUS, EVN, TBS, GYD]
 
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
 long_haul:
