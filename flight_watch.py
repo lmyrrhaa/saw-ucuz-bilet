@@ -36,6 +36,58 @@ SERP_USAGE = ROOT / "data" / "serpapi_usage.json"
 SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
 META_FILE = ROOT / "data" / "meta.json"
 IGNAV_USAGE = ROOT / "data" / "ignav_usage.json"
+MONTHLY_FILE = ROOT / "data" / "monthly_stats.json"
+
+# ---------- aylık toplu hesap (her ayın 1'inde Telegram raporu, bütçe ayarı için) ----------
+STATS = {}
+
+
+def stat(kind, key, name, price, budget, out, back, src):
+    """Bu ay görülen en ucuz fiyatı ve bütçe altı gün sayısını tutar (bütçeden bağımsız)."""
+    if price is None or not budget:
+        return
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+    it = STATS.setdefault("items", {}).setdefault(f"{kind}|{key}", {
+        "kind": kind, "name": name, "budget": budget, "min": None, "days": 0, "under_days": 0})
+    it["budget"], it["name"] = budget, name
+    if it["min"] is None or price < it["min"]:
+        it.update({"min": round(float(price), 1), "out": str(out), "back": str(back), "src": src})
+    if it.get("last_day") != day:
+        it["last_day"], it["days"] = day, it["days"] + 1
+    if price <= budget and it.get("last_under") != day:
+        it["last_under"], it["under_days"] = day, it["under_days"] + 1
+
+
+def monthly_report(month, st):
+    """Geçen ayın özetini Telegram'a 3 mesaj halinde gönderir."""
+    items = list((st.get("items") or {}).values())
+    titles = {"sehir": "✈️ Kısa mesafe (gidiş-dönüş, direkt)", "tur": "🚆 Turlar",
+              "uzun": "🌏 Uzun mesafe"}
+    ig = (st.get("ignav_end") or 0) - (st.get("ignav_start") or 0)
+    send_telegram(f"📊 <b>Aylık toplu hesap — {month}</b>\n"
+                  f"Ignav: {ig} istek ≈ {ig * 0.002:.2f} $ · SerpApi: {st.get('serp_used', '?')} arama\n"
+                  "Her satır: ayın en ucuzu / bütçe · bütçe altında geçen gün sayısı\n"
+                  "🔴 hiç altına inmedi (bütçe düşük olabilir) · 🟢 10+ gün altında (bütçe gevşek olabilir)")
+    for kind in ("sehir", "tur", "uzun"):
+        lst = sorted([i for i in items if i["kind"] == kind and i["min"] is not None],
+                     key=lambda i: i["min"] / i["budget"])
+        if not lst:
+            continue
+        lines = []
+        for i in lst:
+            mark = "🔴" if i["under_days"] == 0 else ("🟢" if i["under_days"] >= 10 else "⚪")
+            od = i.get("out", "")[5:].replace("-", ".")
+            lines.append(f"{mark} {i['name']}: <b>{i['min']:.0f}€</b> / {i['budget']:.0f}€ · "
+                         f"{i['under_days']}/{i['days']} gün · {od} {i.get('src', '')}")
+        head, body = lines[:8], lines[8:]
+        msg = f"<b>{titles[kind]}</b>\n" + "\n".join(head)
+        if body:
+            msg += "\n<blockquote expandable>" + "\n".join(body) + "</blockquote>"
+        if len(msg) > 4000:   # Telegram sınırı: fazlasını kes ama etiketi kapat
+            msg = msg[:3950].rsplit("\n", 1)[0] + ("</blockquote>" if body else "") + "\n…"
+        send_telegram(msg)
+
+
 IGNAV_CACHE = ROOT / "data" / "ignav_cache.json"
 SPECIAL_STATE = ROOT / "data" / "special.json"
 LONGHAUL_CACHE = ROOT / "data" / "longhaul_cache.json"
@@ -415,6 +467,12 @@ def main(api=None):
         pg = pegasus_fares(cfg, windows, today) if not hasattr(api, "pegasus") else api.pegasus(windows)
 
     deals, history = {}, {}  # history: run başına şehir başı en ucuz
+    STATS.clear()
+    STATS.update(load_json(MONTHLY_FILE, {}))
+    tr_month = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).strftime("%Y-%m")
+    if not STATS.get("month"):
+        STATS.update({"month": tr_month, "items": {}, "started": today.isoformat(),
+                      "ignav_start": load_json(IGNAV_USAGE, {}).get("total", 0)})
     cand_by_window = {}  # SerpApi için: (out, back, label) -> [(oran, havalimanı)]
     factor = cfg.get("serpapi_candidate_factor", 1.6)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M")
@@ -457,6 +515,7 @@ def main(api=None):
             budget, region = budget_for(dest, country, cfg)
             if dest not in history or price < history[dest][6]:
                 history[dest] = [now, dest, name, country, w["out"], w["back"], round(price, 2), cd["airline"]]
+            stat("sehir", dest, name, price, budget, w["out"], w["back"], "Aviasales")
             if (price <= budget * factor and cd.get("airport")
                     and dest not in cfg.get("serpapi_exclude_cities", [])):
                 cand_by_window.setdefault((w["out"], w["back"], w["label"]), []).append(
@@ -542,6 +601,7 @@ def main(api=None):
             continue
         name, country = cities.get(c, [c, None])
         budget, region = lh_budget_for(c, country, cfg)
+        stat("uzun", c, name, v["price"], budget, o_d, b_d, "Aviasales")
         if v["price"] <= budget * lh_cfg.get("google_factor", 1.3):
             lh_cands.append((v["price"] / budget, c, v["airport"], o_d, b_d))
         if v["price"] > budget:
@@ -627,6 +687,7 @@ def main(api=None):
                     budget, region = budget_for(c, country, cfg)
                     if c not in history or p < history[c][6]:
                         history[c] = [now, c, name, country, w["out"], w["back"], round(p, 2), "Ignav"]
+                    stat("sehir", c, name, p, budget, w["out"], w["back"], "Ignav")
                     if p <= budget:
                         add_deal(c, w["out"], w["back"], p, budget, region, w["label"],
                                  f"🟢 Ignav canlı takvim · {po[c][0]:.0f}€ + {pb[c][0]:.0f}€ "
@@ -647,6 +708,7 @@ def main(api=None):
                                 if A == B and not tours.get("allow_same_city", False):
                                     continue
                                 p = (po[A][0] + pb[B][0]) / rate_try
+                                stat("tur", reg["name"], reg["name"], p, reg["budget"], d, b, f"{A}→{B}")
                                 if p > reg["budget"]:
                                     continue
                                 nm = lambda c: cities.get(ap2city.get(c, c), [c])[0]
@@ -675,6 +737,7 @@ def main(api=None):
                 budget, region = lh_budget_for(c, country, cfg)
                 if c not in history or p < history[c][6]:
                     history[c] = [now, c, name, country, o_d, b_d, round(p, 2), "Ignav uzun"]
+                stat("uzun", c, name, p, budget, o_d, b_d, "Ignav")
                 if p <= budget:
                     add_deal(c, o_d, b_d, p, budget, region, label,
                              f"🟢 Ignav canlı takvim · gidiş-dönüş ({age_txt(ts)})")
@@ -724,6 +787,7 @@ def main(api=None):
                 if res:
                     r = min(res, key=lambda x: x["price"])
                     print(f"SerpApi uzun mesafe {c} {o_d}->{b_d}: en ucuz {r['price']:.0f}€ {r['airline']}")
+                    stat("uzun", c, name, r["price"], budget, o_d, b_d, "Google")
                     if r["price"] <= budget:
                         via = f" · {r['via']} aktarmalı" if r.get("via") else " · aktarmasız"
                         deals[k] = {
@@ -765,6 +829,7 @@ def main(api=None):
                     budget *= ow_ratio
                 elif c not in history or r["price"] < history[c][6]:
                     history[c] = [now, c, name, country, out, back, r["price"], r["airline"] + " (GF)"]
+                    stat("sehir", c, name, r["price"], budget, out, back, "Google")
                 if r["price"] > budget:
                     continue
                 key = deal_key(c, out, back)
@@ -909,6 +974,25 @@ def main(api=None):
 
     STATE_FILE.parent.mkdir(exist_ok=True)
     STATE_FILE.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
+    # aylık toplu hesap: ay değişince (1'inde sabah 09'dan itibaren) geçen ayın raporu, sonra sıfırla
+    ig_total = load_json(IGNAV_USAGE, {}).get("total", 0)
+    STATS["ignav_end"] = ig_total
+    STATS["serp_used"] = load_json(SERP_USAGE, {}).get("used", STATS.get("serp_used"))
+    if STATS["month"] != tr_month and (tr_now.hour >= 9 or tr_now.day > 1):
+        try:
+            monthly_report(STATS["month"], STATS)
+        except Exception as e:
+            print(f"[uyarı] aylık rapor: {e}", file=sys.stderr)
+        STATS.clear()
+        STATS.update({"month": tr_month, "items": {}, "ignav_start": ig_total, "started": today.isoformat()})
+    elif (not STATS.get("week_sent") and tr_now.hour >= 9
+          and (today - to_date(STATS.get("started", today.isoformat()))).days >= 7):
+        try:   # ilk haftanın sonunda ara rapor (sayaçlar sıfırlanmaz)
+            monthly_report(f"{STATS['month']} · ilk hafta ara rapor", STATS)
+        except Exception as e:
+            print(f"[uyarı] ara rapor: {e}", file=sys.stderr)
+        STATS["week_sent"] = True
+    MONTHLY_FILE.write_text(json.dumps(STATS, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     # fiyat geçmişi 2 MB'ı geçerse son 90 günü tut
     if HISTORY_FILE.exists() and HISTORY_FILE.stat().st_size > 2_000_000:
         lines = HISTORY_FILE.read_text(encoding="utf-8").splitlines()
