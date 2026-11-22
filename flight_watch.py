@@ -304,7 +304,8 @@ def fmt_deal(d, rate):
         hol = f" · {d['label']}" if d["label"].startswith("🎉") else ""
         when = f"➡️ <b>TEK YÖN GİDİŞ</b>{hol} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]}"
     lines = [
-        f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}",
+        (f"<b>{d['city_name']}</b> — <b>{d['price']:.0f} €</b>{try_txt}" if d["dest"].startswith("TOUR-")
+         else f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}"),
         when,
         f"{d['kind']}" + (f" · {d['airline']}" if d.get("airline") else "")
         + f" · bütçe {d['budget']:.0f} € (<b>%{(1 - d['price'] / d['budget']) * 100:.0f} altında</b>, {d['region']})"
@@ -352,6 +353,13 @@ def main(api=None):
 
     today = dt.date.today()
     cities = load_cities()
+    # havalimanı koduyla takip edilen yerlere (KEF, GYD, PRG...) şehir adı/ülke eşle
+    _ap = load_airports()
+    _codes = (list(cfg.get("ignav_airports", [])) + list((cfg.get("long_haul") or {}).get("cities", []))
+              + [c for r in (cfg.get("tours") or {}).get("regions") or [] for c in r["cities"]])
+    for _c in _codes:
+        if _c not in cities and _ap.get(_c) in cities:
+            cities[_c] = cities[_ap[_c]]
     state = load_json(STATE_FILE, {})
     # süresi geçmiş kayıtları temizle
     state = {k: v for k, v in state.items() if to_date(k.split("|")[1]) >= today}
@@ -562,9 +570,13 @@ def main(api=None):
             for w in windows:
                 ow_label.setdefault(w["out"], w["label"])
 
+            main_aps = set(cfg.get("ignav_airports", []))
+
             def by_city(m):  # {havalimanı: (fiyat_try, ts)} -> {şehir: (fiyat_eur, havalimanı, ts)}
                 res = {}
                 for ap, (p, ts) in m.items():
+                    if ap not in main_aps:      # sadece tur için taranan şehirler normal fırsat olmaz
+                        continue
                     c = ap2city.get(ap, ap)
                     if c not in res or p / rate_try < res[c][0]:
                         res[c] = (p / rate_try, ap, ts)
@@ -617,6 +629,41 @@ def main(api=None):
                         add_deal(c, w["out"], w["back"], p, budget, region, w["label"],
                                  f"🟢 Ignav canlı takvim · {po[c][0]:.0f}€ + {pb[c][0]:.0f}€ "
                                  f"({age_txt(min(po[c][2], pb[c][2]))})")
+            # çok şehirli turlar: A şehrine uç, aradaki şehirleri trenle gez, B şehrinden dön
+            tours = cfg.get("tours") or {}
+            for tw in tours.get("windows") or []:
+                ws_, we_ = to_date(tw["start"]), to_date(tw["end"])
+                for reg in tours.get("regions") or []:
+                    d = max(ws_, today + dt.timedelta(days=1))
+                    while d <= we_:
+                        b = d + dt.timedelta(days=tw["nights"])
+                        po, pb = igd["out"].get(d, {}), igd["back"].get(b, {})
+                        for A in reg["cities"]:
+                            for B in reg["cities"]:
+                                if A not in po or B not in pb:
+                                    continue
+                                if A == B and not tours.get("allow_same_city", False):
+                                    continue
+                                p = (po[A][0] + pb[B][0]) / rate_try
+                                if p > reg["budget"]:
+                                    continue
+                                nm = lambda c: cities.get(ap2city.get(c, c), [c])[0]
+                                key = f"TOUR-{reg['name']}|{d}|{b}"
+                                if key in deals and deals[key]["price"] <= p:
+                                    continue      # aynı tarihler için en ucuz giriş/çıkış ikilisi kalsın
+                                deals[key] = {
+                                    "key": key, "origin": search_origin, "dest": f"TOUR-{reg['name']}",
+                                    "city_name": f"🚆 {reg['name']} turu", "price": p, "budget": reg["budget"],
+                                    "region": "tur", "label": f"🧳 {tw['name']}", "out": d, "back": b,
+                                    "airline": "",
+                                    "kind": (f"✈️ gidiş <b>{nm(A)}</b> ({po[A][0] / rate_try:.0f}€) · "
+                                             f"dönüş <b>{nm(B)}</b> ({pb[B][0] / rate_try:.0f}€)\n"
+                                             f"🚆 {reg.get('route', '')} (tren fiyatı dahil değil)"),
+                                    "live": True, "src": "ignav",
+                                    "link": gflights_link(search_origin, ap2city.get(A, A), d, None),
+                                }
+                        d += dt.timedelta(days=1)
+
             # uzun mesafe gidiş-dönüş (İstanbul'un iki havalimanı, 1 aktarmaya kadar)
             for c, o_d, b_d, p_try, ts, label in lh_res:
                 name, country = cities.get(c, [c, None])

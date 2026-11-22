@@ -151,13 +151,35 @@ def month_block(month_start, today):
     return max(month_start, today + dt.timedelta(days=1)), month_start.replace(day=last)
 
 
+def tour_dates(cfg, today):
+    """Tur pencerelerinin gidiş ve dönüş tarihleri: (gidiş seti, dönüş seti)."""
+    outs, backs = set(), set()
+    for w in (cfg.get("tours") or {}).get("windows") or []:
+        s_, e_ = dt.date.fromisoformat(str(w["start"])), dt.date.fromisoformat(str(w["end"]))
+        d = s_
+        while d <= e_:
+            if d > today:
+                outs.add(d)
+                backs.add(d + dt.timedelta(days=w["nights"]))
+            d += dt.timedelta(days=1)
+    return outs, backs
+
+
+def tour_only_cities(cfg):
+    main = set(cfg.get("ignav_airports", []))
+    return sorted({c for r in (cfg.get("tours") or {}).get("regions") or [] for c in r["cities"]} - main)
+
+
 def plan(cfg, need_out, need_back, checked, today, now):
     """Bu çalışmada sorgulanacak (yön, havalimanı, ay) listesini öncelik sırasıyla döner."""
     intervals = cfg.get("ignav_refresh_hours", [20, 20, 44, 44, 68])
+    t_out, t_back = tour_dates(cfg, today)
     combos = []
-    for direction, days in (("out", need_out), ("back", need_back)):
-        months = sorted({d.replace(day=1) for d in days if d > today})
-        for ap in cfg.get("ignav_airports", []):
+    for direction, days, t_days in (("out", need_out, t_out), ("back", need_back, t_back)):
+        main_months = sorted({d.replace(day=1) for d in (days | t_days) if d > today})
+        tour_months = sorted({d.replace(day=1) for d in t_days})
+        for ap in list(cfg.get("ignav_airports", [])) + tour_only_cities(cfg):
+            months = main_months if ap in cfg.get("ignav_airports", []) else tour_months
             for m in months:
                 ahead = (m.year - today.year) * 12 + m.month - today.month
                 want_h = intervals[min(ahead, len(intervals) - 1)]
@@ -204,7 +226,8 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
         start, end = month_block(m, today)
         if end < start:
             continue
-        o, d = (origin, ap) if direction == "out" else (ap, origin)
+        org = (cfg.get("ignav_origin_overrides") or {}).get(ap, origin)
+        o, d = (org, ap) if direction == "out" else (ap, org)
         try:
             res = ig.cheapest(o, d, start, end, 0 if cfg["direct_only"] else 1)
         except Exception as e:
@@ -230,7 +253,7 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
         time.sleep(0.2)
 
     # temizlik: geçmiş tarihler ve artık listede olmayan şehirler (dosya küçük kalsın)
-    keep = set(cfg.get("ignav_airports", []))
+    keep = set(cfg.get("ignav_airports", [])) | set(tour_only_cities(cfg))
     prices = {k: v for k, v in prices.items() if k.split("|")[1] in keep}
     checked = {k: v for k, v in checked.items() if k.split("|")[1] in keep}
     for b in prices.values():

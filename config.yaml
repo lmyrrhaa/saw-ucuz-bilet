@@ -36,10 +36,34 @@ special_refresh_hours: 8     # özel takip 8 saatte bir yenilenir (~12 istek/gü
 ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
                  MAD, STR, SVQ, CPH, STO, OSL, HEL, KUT, BUS, EVN, TBS, GYD]
 
+# Sabiha'dan aktarmasız uçuş olmayan şehirler İstanbul Havalimanı'ndan aranır
+ignav_origin_overrides: {FLR: IST}
+
+# Çok şehirli turlar: A şehrine uç, aradaki şehirleri trenle gez, B şehrinden dön (2 tek yön toplamı)
+tours:
+  allow_same_city: false
+  windows:
+    - {name: "Ağustos tatili (1 hafta)", start: 2027-08-22, end: 2027-08-29, nights: 7}
+    - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
+    - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
+  regions:    # budget: iki uçuşun toplamı (EUR)
+    - {name: "Orta Avrupa", cities: [PRG, VIE, BTS, BUD, MUC], budget: 150,
+       route: "Prag → Viyana → Bratislava → Budapeşte"}
+    - {name: "Benelüks + Paris", cities: [AMS, BRU, PAR, CGN], budget: 160,
+       route: "Amsterdam → Brüksel → Paris"}
+    - {name: "İtalya", cities: [ROM, FLR, VCE, MIL], budget: 170,
+       route: "Venedik → Floransa → Roma"}
+    - {name: "İspanya", cities: [MAD, BCN, SVQ], budget: 190,
+       route: "Barselona → Madrid → Sevilla"}
+    - {name: "İskandinavya", cities: [CPH, STO, OSL], budget: 190,
+       route: "Kopenhag → Stockholm → Oslo"}
+    - {name: "Kafkasya", cities: [TBS, BUS, KUT, EVN, GYD], budget: 140,
+       route: "Bakü → Tiflis → Kutaisi → Batum"}
+
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
 long_haul:
   origin: IST
-  cities: [TYO, OSA, SEL, BKK, HKT, DPS, SIN, KUL, HAN, MLE, CMB, DXB, NYC, CUN, CPT]
+  cities: [TYO, OSA, SEL, BKK, HKT, DPS, SIN, KUL, HAN, MLE, CMB, DXB, NYC, CUN, CPT, KEF]   # KEF = İzlanda (Reykjavik)
   stay_days: 8               # 9 günlük bayram tatili = Cumartesi → Pazar = 8 gece (Ramazan 6–14 Mart, Kurban 15–23 Mayıs)
   months_ahead: 7
   max_stops: 1
@@ -50,7 +74,8 @@ long_haul:
   google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
   # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
   budgets: {TYO: 500, OSA: 500, SEL: 480, BKK: 420, HKT: 450, DPS: 550, SIN: 450, KUL: 400,
-            HAN: 430, MLE: 550, CMB: 450, DXB: 200, NYC: 500, CUN: 700, CPT: 600}
+            HAN: 430, MLE: 550, CMB: 450, DXB: 200, NYC: 500, CUN: 700, CPT: 600,
+            KEF: 300}   # İzlanda: aktarmalı, 1 haftalık
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
     - name: "23 Ağu – 5 Eyl tatili (14 gün)"
