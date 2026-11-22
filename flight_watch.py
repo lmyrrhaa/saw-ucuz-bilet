@@ -346,27 +346,68 @@ def gflights_link(origin, dest, out, back):
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
 
 
+CITY_COUNTRY = {}   # main() doldurur: şehir kodu -> ülke kodu (bayrak için)
+MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+SEP = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
+
+
+def flag(dest):
+    if dest.startswith("TOUR-"):
+        return "🚆"
+    cc = CITY_COUNTRY.get(dest) or ""
+    if len(cc) != 2 or not cc.isalpha():
+        return "✈️"
+    return "".join(chr(0x1F1E6 + ord(ch) - 65) for ch in cc.upper())
+
+
+def day_txt(d):
+    return f"{WEEKDAYS_TR[d.weekday()]} {d.day} {MONTHS_TR[d.month - 1]}"
+
+
+def tl(eur, rate):
+    return f"{eur * rate:,.0f} TL".replace(",", ".") if rate else ""
+
+
 def fmt_deal(d, rate):
-    try_txt = f" (~{d['price'] * rate:,.0f} TL)".replace(",", ".") if rate else ""
+    """Tek fırsat kartı."""
     out, back = d["out"], d["back"]
-    if back:
-        when = (f"{d['label']} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]} → {back:%d.%m} "
-                f"{WEEKDAYS_TR[back.weekday()]} · {(back - out).days} gece")
-    else:
-        hol = f" · {d['label']}" if d["label"].startswith("🎉") else ""
-        when = f"➡️ <b>TEK YÖN GİDİŞ</b>{hol} · {out:%d.%m} {WEEKDAYS_TR[out.weekday()]}"
+    pct = (1 - d["price"] / d["budget"]) * 100
+    badge = "🔥" if pct >= 40 else ("💚" if pct >= 25 else "👍")
+    bar = "▰" * max(1, min(5, round(pct / 10))) + "▱" * (5 - max(1, min(5, round(pct / 10))))
+    tour = d["dest"].startswith("TOUR-")
+    title = d["city_name"].replace("🚆 ", "") if tour else d["city_name"]
+    code = "" if tour else f" <code>{d['dest']}</code>"
+    when = (f"📅 {day_txt(out)} → {day_txt(back)} · {(back - out).days} gece" if back
+            else f"📅 {day_txt(out)} · <b>tek yön</b>")
     lines = [
-        (f"<b>{d['city_name']}</b> — <b>{d['price']:.0f} €</b>{try_txt}" if d["dest"].startswith("TOUR-")
-         else f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}"),
+        f"{flag(d['dest'])} <b>{title}</b>{code}",
+        f"💶 <b>{d['price']:.0f} €</b>" + (f"  ≈ {tl(d['price'], rate)}" if rate else ""),
+        f"{badge} bütçeden <b>%{pct:.0f}</b> ucuz {bar}  <i>(bütçe {d['budget']:.0f} €)</i>",
         when,
-        f"{d['kind']}" + (f" · {d['airline']}" if d.get("airline") else "")
-        + f" · bütçe {d['budget']:.0f} € (<b>%{(1 - d['price'] / d['budget']) * 100:.0f} altında</b>, {d['region']})"
-        + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
-        (f"<a href=\"{d['link']}\">Google Flights'ta aç</a>" if d.get("live") else
-         f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
-         f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>"),
+        f"{d['label']}",
     ]
+    if d.get("airline"):
+        lines.append(f"🛫 {d['airline']}")
+    lines.append(f"<i>{d['kind']}</i>")
+    if d.get("prev"):
+        lines.append(f"📉 önceki bildirim {d['prev']:.0f} € → şimdi {d['price']:.0f} €")
+    if d.get("live"):
+        lines.append(f"🔗 <a href=\"{d['link']}\">Google Flights'ta aç</a>")
+    else:
+        src = "Pegasus" if "flypgs" in d["link"] else "Aviasales"
+        lines.append(f"🔗 <a href=\"{d['link']}\">{src}</a> · "
+                     f"<a href=\"{gflights_link(d['origin'], d['dest'], out, back)}\">Google Flights</a>")
     return "\n".join(lines)
+
+
+def digest_header(title, groups):
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+    n_dates = sum(1 + len(o) for _b, o in groups)
+    best = min((b for b, _o in groups), key=lambda b: b["price"])
+    name = best["city_name"].replace("🚆 ", "")
+    return (f"{title}\n<i>{day_txt(now.date())} · {now:%H:%M}</i>\n"
+            f"📍 {len(groups)} yer · {n_dates} tarih · en ucuz <b>{name} {best['price']:.0f} €</b>\n"
+            f"{SEP}\n\n")
 
 
 def send_telegram(text):
@@ -405,6 +446,7 @@ def main(api=None):
 
     today = dt.date.today()
     cities = load_cities()
+    CITY_COUNTRY.update({k: v[1] for k, v in cities.items() if isinstance(v, (list, tuple)) and len(v) > 1})
     # havalimanı koduyla takip edilen yerlere (KEF, GYD, PRG...) şehir adı/ülke eşle
     _ap = load_airports()
     _codes = (list(cfg.get("ignav_airports", [])) + list((cfg.get("long_haul") or {}).get("cities", []))
@@ -903,16 +945,15 @@ def main(api=None):
             lines = []
             for o in others[: cfg.get("max_dates_per_city", 30)]:
                 if o["back"]:
-                    lines.append(f"{o['out']:%d.%m} {WEEKDAYS_TR[o['out'].weekday()]} → "
-                                 f"{o['back']:%d.%m} {WEEKDAYS_TR[o['back'].weekday()]} · "
-                                 f"{(o['back'] - o['out']).days} gece · <b>{o['price']:.0f} €</b>")
+                    lines.append(f"• {day_txt(o['out'])} → {day_txt(o['back'])} · "
+                                 f"{(o['back'] - o['out']).days}g · <b>{o['price']:.0f} €</b>")
                 else:
-                    lines.append(f"{o['out']:%d.%m} {WEEKDAYS_TR[o['out'].weekday()]} · <b>{o['price']:.0f} €</b>")
+                    lines.append(f"• {day_txt(o['out'])} · <b>{o['price']:.0f} €</b>")
             extra = len(others) - len(lines)
-            txt += (f"\n<blockquote expandable>➕ <b>{len(others)} tarih daha</b>\n"
+            txt += (f"\n<blockquote expandable>📆 <b>Diğer tarihler ({len(others)})</b>\n"
                     + "\n".join(lines) + (f"\n… ve {extra} tarih daha" if extra > 0 else "")
                     + "</blockquote>")
-        return txt + "\n\n"
+        return txt + f"\n{SEP}\n\n"
 
     def send_groups(header, groups, rate):
         chunk = header
@@ -933,8 +974,8 @@ def main(api=None):
     sent_any = False
     if to_send:
         groups = grouped(to_send)
-        header = (f"🔔 <b>Günlük özet — {len(groups)} şehir</b>\n" if digest_now
-                  else f"⚡ <b>Çok ucuz fırsat — {len(groups)} şehir</b>\n")
+        header = digest_header("🔔 <b>GÜNLÜK ÖZET</b>" if digest_now
+                               else "⚡ <b>ÇOK UCUZ FIRSAT</b>", groups)
         send_groups(header, groups, rate)
         for best, others in groups:
             for d in [best] + others:
@@ -952,7 +993,8 @@ def main(api=None):
     cached_ok = not last or (now_utc - dt.datetime.fromisoformat(last)).total_seconds() >= gap_h * 3600
     if cached_new and cached_ok:
         groups = grouped(cached_new)
-        send_groups(f"📦 <b>Aviasales özeti — {len(groups)} şehir (doğrulanmadı)</b>\n", groups, rate)
+        send_groups(digest_header("📦 <b>AVIASALES ÖZETİ</b> <i>(önbellek, doğrulanmadı)</i>", groups),
+                    groups, rate)
         meta["aviasales_last_sent"] = now_utc.isoformat()
         sent_any = True
     # tatil listesi bitmek üzereyse haftada bir hatırlat
