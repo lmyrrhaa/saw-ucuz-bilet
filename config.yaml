@@ -47,8 +47,6 @@ tours:
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
-    - {name: "Orta Avrupa", cities: [PRG, VIE, BTS, BUD, MUC], budget: 150,
-       route: "Prag → Viyana → Bratislava → Budapeşte"}
     - {name: "Benelüks + Paris", cities: [AMS, BRU, PAR, CGN], budget: 160,
        route: "Amsterdam → Brüksel → Paris"}
     - {name: "İtalya", cities: [ROM, FLR, VCE, MIL], budget: 170,
