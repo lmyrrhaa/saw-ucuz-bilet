@@ -43,7 +43,7 @@ ignav_origin_overrides: {FLR: IST}
 tours:
   allow_same_city: false
   windows:
-    - {name: "Ağustos tatili (1 hafta)", start: 2027-08-22, end: 2027-08-29, nights: 7}
+    - {name: "Ağustos tatili (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7}   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
