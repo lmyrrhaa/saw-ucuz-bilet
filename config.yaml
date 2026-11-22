@@ -29,8 +29,8 @@ serpapi_exclude_cities: [ECN]  # Ercan: Google'a arama harcanmaz, sadece Aviasal
 ignav: true
 ignav_market: TR
 ignav_daily_requests: 160     # ~4.800 istek/ay ≈ 10 $/ay (1.000 istek = 2 $)
-ignav_refresh_hours: [22, 44, 68, 68, 160]  # bu ay her gün, gelecek ay 2 günde, +2/+3 ay 3 günde, sonrası haftada bir
-ignav_max_age_hours: 170
+ignav_refresh_hours: [22, 44, 68, 92, 236]  # bu ay her gün, gelecek ay 2 günde, +2 ay 3 günde, +3 ay 4 günde, sonrası 10 günde bir
+ignav_max_age_hours: 264       # 11 gün: en uzak aylar da yenilenene kadar geçerli kalır
 special_refresh_hours: 8     # özel takip 8 saatte bir yenilenir (~12 istek/gün)
 # Kısa mesafe şehirleri (şehir kodu; şehrin bütün havalimanları dahil) — SAW kalkışlı, aktarmasız
 ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
