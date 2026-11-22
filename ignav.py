@@ -85,6 +85,15 @@ def special_watches(cfg, key, usage_path, state_path):
         if end <= today:
             continue
         start = max(start, today + dt.timedelta(days=1))
+        prev = st.get(w["name"], {})
+        fetched = prev.get("fetched")
+        age_h = ((dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(fetched)).total_seconds() / 3600
+                 if fetched else 1e9)
+        if age_h < w.get("refresh_hours", cfg.get("special_refresh_hours", 8)) and prev.get("prices"):
+            prices = {tuple(k.split("|")): p for k, p in prev["prices"].items()}
+            best = min(prices.items(), key=lambda kv: kv[1]) if prices else None
+            out.append((w, prices, best, prev.get("detail")))
+            continue
         prices = {}
         for o in w["origins"]:
             if cap and u.get("total", 0) + ig.calls >= cap:
@@ -112,6 +121,11 @@ def special_watches(cfg, key, usage_path, state_path):
                 except Exception as e:
                     print(f"[uyarı] Özel takip ayrıntı: {e}", file=sys.stderr)
         out.append((w, prices, best, detail))
+        if prices:
+            st.setdefault(w["name"], {}).update({
+                "prices": {f"{o}|{d}": p for (o, d), p in prices.items()},
+                "fetched": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")})
+    state_path.write_text(json.dumps(st, indent=1, ensure_ascii=False))
     if ig.calls:
         u["used_day"] = u.get("used_day", 0) + ig.calls
         u["total"] = u.get("total", 0) + ig.calls
