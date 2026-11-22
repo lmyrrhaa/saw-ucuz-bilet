@@ -127,13 +127,31 @@ def pegasus_fares(cfg, windows, today):
     return res
 
 
+_FX = {}
+
+
 def eur_try():
+    """EUR/TRY kuru. Başarılı olunca kaydedilir; servis çökerse en fazla 3 günlük son kur kullanılır."""
+    if "rate" in _FX:
+        return _FX["rate"]
+    fx_file = ROOT / "data" / "fx.json"
     for url in ("https://api.frankfurter.dev/v1/latest?base=EUR&symbols=TRY",
                 "https://api.frankfurter.app/latest?from=EUR&to=TRY"):
         try:
-            return float(requests.get(url, timeout=20).json()["rates"]["TRY"])
+            rate = float(requests.get(url, timeout=20).json()["rates"]["TRY"])
+            fx_file.parent.mkdir(exist_ok=True)
+            fx_file.write_text(json.dumps({"rate": rate, "ts": dt.datetime.now(dt.timezone.utc).isoformat()}))
+            _FX["rate"] = rate
+            return rate
         except Exception:
             continue
+    saved = load_json(fx_file, {})
+    if saved.get("rate"):
+        age_h = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(saved["ts"])).total_seconds() / 3600
+        if age_h <= 72:
+            print(f"[uyarı] kur servisi yanıt vermedi, {age_h:.0f} saatlik kayıtlı kur kullanılıyor", file=sys.stderr)
+            _FX["rate"] = saved["rate"]
+            return saved["rate"]
     return None
 
 
@@ -830,5 +848,38 @@ def main(api=None):
         wr.writerows(sorted(history.values(), key=lambda r: r[6]))
 
 
+def run_safely():
+    """Hata olursa Telegram'a haber ver (aynı hata için günde en fazla 1 kez)."""
+    import traceback
+    err_file = ROOT / "data" / "last_error.json"
+    try:
+        main()
+        if err_file.exists():
+            prev = load_json(err_file, {})
+            err_file.unlink()
+            if prev.get("notified"):
+                send_telegram("✅ Tarama tekrar normal çalışıyor.")
+    except Exception as e:
+        tb = traceback.format_exc()
+        print(tb, file=sys.stderr)
+        sig = f"{type(e).__name__}: {e}"[:300]
+        prev = load_json(err_file, {})
+        today_tr = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+        notify = not (prev.get("sig") == sig and prev.get("day") == today_tr)
+        if notify:
+            last_line = [l for l in tb.strip().splitlines() if l.strip().startswith("File")][-1:] or [""]
+            msg = ("⚠️ <b>Tarama hatası</b>\n"
+                   f"<code>{sig.replace('<', '&lt;').replace('>', '&gt;')}</code>\n"
+                   f"<code>{last_line[0].strip().replace('<', '&lt;').replace('>', '&gt;')[:200]}</code>\n"
+                   "Ayrıntı: GitHub → Actions sekmesindeki son tarama.")
+            try:
+                send_telegram(msg)
+            except Exception:
+                pass
+        err_file.parent.mkdir(exist_ok=True)
+        err_file.write_text(json.dumps({"sig": sig, "day": today_tr if notify else prev.get("day"),
+                                        "notified": True}, ensure_ascii=False))
+
+
 if __name__ == "__main__":
-    main()
+    run_safely()
