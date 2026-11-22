@@ -17,14 +17,14 @@ class SerpApi:
     def __init__(self, key, cfg):
         self.key, self.cfg = key, cfg
 
-    def round_trip(self, origin, arrivals, out, back):
+    def round_trip(self, origin, arrivals, out, back, stops=None):
         """back=None ise tek yön arama yapar."""
         params = {
             "engine": "google_flights", "api_key": self.key, "type": 2 if back is None else 1,
             "departure_id": origin, "arrival_id": ",".join(arrivals),
             "outbound_date": out.isoformat(),
             "currency": self.cfg["currency"].upper(), "hl": "tr", "gl": "tr",
-            "stops": 1 if self.cfg["direct_only"] else 0, "sort_by": 2,
+            "stops": stops if stops is not None else (1 if self.cfg["direct_only"] else 0), "sort_by": 2,
         }
         if back is not None:
             params["return_date"] = back.isoformat()
@@ -44,6 +44,7 @@ class SerpApi:
                 "price": float(it["price"]),
                 "airline": ", ".join(sorted({l.get("airline", "") for l in legs})),
                 "flight_no": " ".join(l.get("flight_number", "") for l in legs),
+                "via": ",".join(l["arrival_airport"]["id"] for l in legs[:-1]),
                 "url": url,
             })
         return res

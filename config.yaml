@@ -44,6 +44,13 @@ long_haul:
   months_ahead: 7
   max_stops: 1
   daily_requests: 25
+  aviasales: true            # Aviasales'te aktarmalı arama (Çin/Körfez havayolları dahil), günde 1 kez, ücretsiz
+  min_nights: 6
+  max_nights: 15
+  google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
+  # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
+  budgets: {TYO: 500, OSA: 500, SEL: 480, BKK: 420, HKT: 450, DPS: 550, SIN: 450, KUL: 400,
+            HAN: 430, MLE: 550, CMB: 450, DXB: 200, NYC: 500, CUN: 700, CPT: 600}
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
     - name: "23 Ağu – 5 Eyl tatili (14 gün)"

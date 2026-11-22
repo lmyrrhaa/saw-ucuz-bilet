@@ -199,6 +199,14 @@ class Api:
                        "departure_at": out.isoformat(), "return_at": back.isoformat(),
                        "one_way": "false"}, f"RT {out}->{back}")
 
+    def long_haul_month(self, dest, month):
+        """Uzun mesafe: aktarmalı (Çin/Körfez havayolları dahil) gidiş-dönüşler, gidiş ayına göre."""
+        lh = self.cfg.get("long_haul") or {}
+        return api_get(self.token, {"currency": self.cfg["currency"], "market": self.cfg["market"],
+                       "origin": self.cfg.get("search_origin", self.cfg["origin"]), "destination": dest,
+                       "departure_at": month, "one_way": "false", "direct": "false"},
+                       f"LH {dest} {month}")
+
     def _month_pages(self, side, month):
         rows = []
         for page in range(1, self.cfg.get("one_way_max_pages", 5) + 1):
@@ -223,6 +231,29 @@ def region_of(country, cfg):
         if country in codes:
             return reg
     return "uzun_mesafe"
+
+
+AIRLINES = {"CZ": "China Southern", "MU": "China Eastern", "CA": "Air China", "HU": "Hainan",
+            "3U": "Sichuan", "ZH": "Shenzhen", "MF": "Xiamen", "KE": "Korean Air", "OZ": "Asiana",
+            "QR": "Qatar", "EK": "Emirates", "EY": "Etihad", "TK": "THY", "PC": "Pegasus", "VF": "AJet",
+            "FZ": "flydubai", "G9": "Air Arabia", "J9": "Jazeera", "SV": "Saudia", "WY": "Oman Air",
+            "GF": "Gulf Air", "MS": "EgyptAir", "AI": "Air India", "UL": "SriLankan", "TG": "THAI",
+            "SQ": "Singapore", "MH": "Malaysia", "VN": "Vietnam Airlines", "D7": "AirAsia X",
+            "LH": "Lufthansa", "AF": "Air France", "KL": "KLM", "BA": "British Airways", "AY": "Finnair",
+            "LO": "LOT", "JL": "JAL", "NH": "ANA", "CX": "Cathay", "BR": "EVA Air", "CI": "China Airlines",
+            "ET": "Ethiopian", "KU": "Kuwait Airways", "RJ": "Royal Jordanian", "PS": "UIA", "A3": "Aegean"}
+
+
+def airline_name(code):
+    return AIRLINES.get(code, code)
+
+
+def lh_budget_for(city, country, cfg):
+    """Uzun mesafe: şehre özel bütçe varsa onu kullan."""
+    b = ((cfg.get("long_haul") or {}).get("budgets") or {}).get(city)
+    if b:
+        return float(b), "uzun mesafe"
+    return budget_for(city, country, cfg)
 
 
 def budget_for(city, country, cfg):
@@ -428,6 +459,61 @@ def main(api=None):
                     "link": "https://www.aviasales.com" + it.get("link", ""), "live": False,
                 }
 
+    # ---------- Aviasales uzun mesafe (aktarmalı; Çin/Körfez havayolları dahil) — günde bir kez ----------
+    lh_cfg = cfg.get("long_haul") or {}
+    meta_lh = load_json(META_FILE, {})
+    tr_today = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+    lh_cands = []   # Google doğrulaması için: (oran, şehir, havalimanı, gidiş, dönüş)
+    lh_avia_cache = ROOT / "data" / "longhaul_aviasales.json"
+    lh_avia = load_json(lh_avia_cache, {})
+    if lh_cfg.get("aviasales", True) and lh_cfg.get("cities") and hasattr(api, "long_haul_month") and (
+            meta_lh.get("lh_aviasales_day") != tr_today or os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"):
+        months = sorted({(today + dt.timedelta(days=31 * k)).strftime("%Y-%m")
+                         for k in range(lh_cfg.get("months_ahead", 7))}
+                        | {str(w["start"])[:7] for w in lh_cfg.get("windows") or []})
+        lh_avia = {}
+        for c in lh_cfg["cities"]:
+            for mo in months:
+                for it in api.long_haul_month(c, mo):
+                    if it.get("origin_airport") not in origins_ok or not it.get("return_at"):
+                        continue
+                    if max(it.get("transfers", 0), it.get("return_transfers", 0)) > lh_cfg.get("max_stops", 1):
+                        continue
+                    o_d, b_d = to_date(it["departure_at"][:10]), to_date(it["return_at"][:10])
+                    nights = (b_d - o_d).days
+                    if not (lh_cfg.get("min_nights", 6) <= nights <= lh_cfg.get("max_nights", 15)):
+                        continue
+                    k = f"{c}|{o_d}|{b_d}"
+                    if k not in lh_avia or it["price"] < lh_avia[k]["price"]:
+                        lh_avia[k] = {"price": float(it["price"]), "airline": it.get("airline", ""),
+                                      "stops": max(it.get("transfers", 0), it.get("return_transfers", 0)),
+                                      "airport": it.get("destination_airport") or c,
+                                      "link": "https://www.aviasales.com" + it.get("link", "")}
+                time.sleep(0.2)
+        lh_avia_cache.write_text(json.dumps(lh_avia, separators=(",", ":")))
+        meta_lh["lh_aviasales_day"] = tr_today
+        META_FILE.write_text(json.dumps(meta_lh, indent=1), encoding="utf-8")
+        print(f"Aviasales uzun mesafe: {len(lh_avia)} gidiş-dönüş (aktarmalı dahil)")
+    for k, v in lh_avia.items():
+        c, o_s, b_s = k.split("|")
+        o_d, b_d = to_date(o_s), to_date(b_s)
+        if o_d <= today:
+            continue
+        name, country = cities.get(c, [c, None])
+        budget, region = lh_budget_for(c, country, cfg)
+        if v["price"] <= budget * lh_cfg.get("google_factor", 1.3):
+            lh_cands.append((v["price"] / budget, c, v["airport"], o_d, b_d))
+        if v["price"] > budget:
+            continue
+        stops_txt = "aktarmasız" if v["stops"] == 0 else f"{v['stops']} aktarma"
+        key = deal_key(c, o_d, b_d)
+        deals[key] = {
+            "key": key, "origin": search_origin, "dest": c, "city_name": name, "price": v["price"],
+            "budget": budget, "region": region, "label": f"🌏 Uzun mesafe · {(b_d - o_d).days} gece",
+            "out": o_d, "back": b_d, "airline": airline_name(v["airline"]),
+            "kind": f"Aviasales · {stops_txt} · önbellek, doğrulanmadı", "link": v["link"], "live": False,
+        }
+
     # ---------- Ignav: AJet/Pegasus dahil günlük fiyat takvimi (kampanya avcısı) ----------
     ig_key = os.getenv("IGNAV_KEY", "")
     special_res, lh_res = [], []
@@ -506,7 +592,7 @@ def main(api=None):
                 if skip(c, country):
                     continue
                 p = p_try / rate_try
-                budget, region = budget_for(c, country, cfg)
+                budget, region = lh_budget_for(c, country, cfg)
                 if c not in history or p < history[c][6]:
                     history[c] = [now, c, name, country, o_d, b_d, round(p, 2), "Ignav uzun"]
                 if p <= budget:
@@ -537,6 +623,39 @@ def main(api=None):
         print(f"SerpApi: bu çalışmada {n} arama hakkı, ay içinde {usage['used']} kullanıldı, "
               f"{len(cand_by_window)} aday pencere")
         sp, airports = SerpApi(serp_key, cfg), load_airports()
+        # uzun mesafe: günde 1 Google araması (en iyi aday, 1 aktarmaya kadar)
+        meta_g = load_json(META_FILE, {})
+        lh_cands = [x for x in lh_cands if f"{x[3]}|{x[4]}|lh|{x[1]}" not in checked]
+        if n > 0 and lh_cands and meta_g.get("lh_google_day") != tr_today:
+            _r, c, ap, o_d, b_d = min(lh_cands)
+            try:
+                res = sp.round_trip(",".join(sorted(origins_ok)), [ap], o_d, b_d,
+                                    stops=(lh_cfg.get("max_stops", 1) + 1))
+                usage["used"] += 1
+                n -= 1
+                checked[f"{o_d}|{b_d}|lh|{c}"] = today.isoformat()
+                meta_g["lh_google_day"] = tr_today
+                META_FILE.write_text(json.dumps(meta_g, indent=1), encoding="utf-8")
+                name, country = cities.get(c, [c, None])
+                budget, region = lh_budget_for(c, country, cfg)
+                k = deal_key(c, o_d, b_d)
+                if k in deals and not deals[k].get("live"):
+                    deals.pop(k)          # Google'da kontrol edildi: önbellek fiyatı yerine canlı fiyat
+                if res:
+                    r = min(res, key=lambda x: x["price"])
+                    print(f"SerpApi uzun mesafe {c} {o_d}->{b_d}: en ucuz {r['price']:.0f}€ {r['airline']}")
+                    if r["price"] <= budget:
+                        via = f" · {r['via']} aktarmalı" if r.get("via") else " · aktarmasız"
+                        deals[k] = {
+                            "key": k, "origin": search_origin, "dest": c, "city_name": name,
+                            "price": r["price"], "budget": budget, "region": region,
+                            "label": f"🌏 Uzun mesafe · {(b_d - o_d).days} gece", "out": o_d, "back": b_d,
+                            "airline": r["airline"], "kind": f"✅ Google Flights canlı{via} · {r['flight_no']}",
+                            "link": r["url"], "live": True,
+                        }
+            except Exception as e:
+                print(f"[uyarı] SerpApi uzun mesafe {c}: {e}", file=sys.stderr)
+        picks = picks[:max(0, n)]
         for _score, out, back, label, arrs in picks:
             try:
                 res = sp.round_trip(",".join(sorted(origins_ok)), arrs, out, back)
