@@ -69,7 +69,8 @@ renotify_drop_pct: 10   # aynı uçuş için tekrar bildirim: fiyat en az %10 da
 digest_hours_tr: [9, 21]      # canlı fırsatlar bu saatlerdeki taramada (09:05, 21:05) özet olarak gelir
 digest_max_gap_hours: 10      # tarama gecikip özet saati kaçarsa: son özetten 10 saat geçtiyse yine gönder
 instant_below_budget_pct: 40  # bütçenin %40 altındaysa beklemeden hemen gönderilir
-max_cities_per_message: 15
+max_cities_per_message: 10    # özet başına en fazla 10 şehir (en büyük indirimler önce); kalanlar sonraki özete
+max_dates_per_city: 12        # açılır kutuda şehir başına en fazla 12 tarih (en ucuzdan)
 aviasales_digest_hours: 6   # doğrulanmamış Aviasales fırsatları en fazla bu kadar saatte bir gönderilir
 
 # Bölge bütçeleri (EUR, gidiş-dönüş, aktarmasız). Ülke bölgede yoksa "uzun_mesafe" sayılır.

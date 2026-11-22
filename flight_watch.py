@@ -307,7 +307,7 @@ def fmt_deal(d, rate):
         f"✈️ <b>{d['city_name']}</b> ({d['dest']}) — <b>{d['price']:.0f} €</b>{try_txt}",
         when,
         f"{d['kind']}" + (f" · {d['airline']}" if d.get("airline") else "")
-        + f" · bütçe {d['budget']:.0f} € ({d['region']})"
+        + f" · bütçe {d['budget']:.0f} € (<b>%{(1 - d['price'] / d['budget']) * 100:.0f} altında</b>, {d['region']})"
         + (f" · önceki bildirim {d['prev']:.0f} €" if d.get("prev") else ""),
         (f"<a href=\"{d['link']}\">Google Flights'ta aç</a>" if d.get("live") else
          f"<a href=\"{d['link']}\">{'Pegasus' if 'flypgs' in d['link'] else 'Aviasales'}</a> | "
@@ -321,11 +321,24 @@ def send_telegram(text):
         print("----- TELEGRAM -----\n" + text)
         return
     tok, chat = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
-    r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
-                      data={"chat_id": chat, "text": text, "parse_mode": "HTML",
-                            "disable_web_page_preview": "true"}, timeout=30)
-    if not r.ok:
+    for attempt in range(3):
+        r = requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
+                          data={"chat_id": chat, "text": text, "parse_mode": "HTML",
+                                "disable_web_page_preview": "true"}, timeout=30)
+        if r.ok:
+            time.sleep(1.5)            # gruplarda dakikada 20 mesaj sınırı: art arda mesajlar kaybolmasın
+            return
+        if r.status_code == 429:       # çok hızlı gönderim: Telegram'ın istediği kadar bekle, tekrar dene
+            wait = (r.json().get("parameters") or {}).get("retry_after", 5)
+            time.sleep(wait + 1)
+            continue
         print(f"[hata] Telegram: {r.text}", file=sys.stderr)
+        if "parse" in r.text.lower():  # HTML biçim hatası: biçimsiz düz metin olarak gönder
+            import re
+            plain = re.sub(r"<[^>]+>", "", text)
+            requests.post(f"https://api.telegram.org/bot{tok}/sendMessage",
+                          data={"chat_id": chat, "text": plain, "disable_web_page_preview": "true"}, timeout=30)
+        return
 
 
 # ---------- ana akış ----------
@@ -812,8 +825,7 @@ def main(api=None):
         for best, others in groups:
             for d in [best] + others:
                 pending.pop(d["key"], None)
-        if digest_now:   # özete sığmayanlar da gönderilmiş sayılır, bir sonraki özete taşınmaz
-            pending = {}
+        # özete sığmayan şehirler pending'de kalır, bir sonraki özette gönderilir
         sent_any = True
 
     # Aviasales (doğrulanmamış): ayrı mesaj, en fazla 6 saatte bir
