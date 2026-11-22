@@ -438,6 +438,14 @@ def send_telegram(text):
 # ---------- ana akış ----------
 def main(api=None):
     cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
+    # tek seferlik komutlar: data/once.json ({"preview": true, "burst": true}) — okunur ve silinir
+    once_file = ROOT / "data" / "once.json"
+    once = load_json(once_file, {})
+    if once_file.exists():
+        once_file.unlink()
+    if once.get("burst"):      # günün kalan Ignav hakkının tamamını bu çalışmada kullan
+        cfg["ignav_burst_runs"] = 1000
+        cfg.setdefault("long_haul", {})["daily_requests"] = 40 * cfg.get("runs_per_day", 7)
     if api is None:
         token = os.getenv("TP_TOKEN", "")
         if not token:
@@ -1016,6 +1024,17 @@ def main(api=None):
             send_telegram(f"📅 <b>Hatırlatma:</b> tatil listesi {max(hol_dates):%d.%m.%Y} tarihinde bitiyor. "
                           "Yeni yılın resmi tatillerini (Yılbaşı, Ramazan, Kurban vb.) config.yaml'a eklemek gerekiyor.")
             meta["holiday_reminder"] = today.isoformat()
+    if once.get("preview") and deals:
+        # yeni görünüm önizlemesi: bildirim durumunu değiştirmeden en iyi 5 yeri gönder
+        saved_state, saved_max = dict(state), cfg.get("max_cities_per_message")
+        cfg["max_cities_per_message"] = 5
+        rate = rate or eur_try()
+        send_split("🧪 <b>ÖNİZLEME</b> <i>(yeni görünüm, daha önce bildirilenler dahil)</i>",
+                   list(deals.values()))
+        state.clear()
+        state.update(saved_state)
+        cfg["max_cities_per_message"] = saved_max
+        sent_any = True
     if manual and not sent_any:
         send_telegram("ℹ️ Manuel tarama tamamlandı — şu an yeni fırsat yok.")
 
