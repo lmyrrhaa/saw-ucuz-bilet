@@ -703,7 +703,12 @@ def main(api=None):
     instant_ratio = 1 - cfg.get("instant_below_budget_pct", 40) / 100
     tr_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
     manual = os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
-    digest_now = manual or tr_now.hour in cfg.get("digest_hours_tr", [9, 21])
+    last_digest = load_json(META_FILE, {}).get("last_digest")
+    hours_since = ((dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last_digest)).total_seconds()
+                   / 3600 if last_digest else 1e9)
+    # özet saati (09/21) ya da GitHub gecikmesiyle kaçırıldıysa son özetten 10+ saat geçtiyse
+    digest_now = (manual or tr_now.hour in cfg.get("digest_hours_tr", [9, 21])
+                  or hours_since >= cfg.get("digest_max_gap_hours", 10))
 
     def ser(d):
         return {**{k: v for k, v in d.items() if k not in ("out", "back")},
@@ -795,6 +800,8 @@ def main(api=None):
 
     # Aviasales (doğrulanmamış): ayrı mesaj, en fazla 6 saatte bir
     meta = load_json(META_FILE, {})
+    if digest_now:
+        meta["last_digest"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
     gap_h = cfg.get("aviasales_digest_hours", 6)
     last = meta.get("aviasales_last_sent")
     now_utc = dt.datetime.now(dt.timezone.utc)
