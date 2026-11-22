@@ -40,7 +40,7 @@ ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
 long_haul:
   origin: IST
   cities: [TYO, OSA, SEL, BKK, HKT, DPS, SIN, KUL, HAN, MLE, CMB, DXB, NYC, CUN, CPT]
-  stay_days: 9               # bayramların 9 günlük tatiliyle uyumlu
+  stay_days: 8               # 9 günlük bayram tatili = Cumartesi → Pazar = 8 gece (Ramazan 6–14 Mart, Kurban 15–23 Mayıs)
   months_ahead: 7
   max_stops: 1
   daily_requests: 25
