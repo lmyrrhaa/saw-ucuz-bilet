@@ -312,8 +312,9 @@ def long_haul(cfg, key, today, usage_path, cache_path):
         if end < start:
             continue
         for c in cities:
-            tasks.append((f"lh|{c}|{ms:%Y-%m}|{stay}", c, start, end, stay,
-                          lh.get("refresh_hours", 168), f"🌏 Uzun mesafe · {stay} gece"))
+            for st_ in [stay] + list((lh.get("extra_stays") or {}).get(c, [])):
+                tasks.append((f"lh|{c}|{ms:%Y-%m}|{st_}", c, start, end, st_,
+                              lh.get("refresh_hours", 168), f"🌏 Uzun mesafe · {st_} gece"))
     for w in lh.get("windows") or []:
         ws, we = dt.date.fromisoformat(str(w["start"])), dt.date.fromisoformat(str(w["end"]))
         if we <= today:

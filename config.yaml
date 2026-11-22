@@ -69,6 +69,8 @@ long_haul:
   aviasales: true            # Aviasales'te aktarmalı arama (Çin/Körfez havayolları dahil), günde 1 kez, ücretsiz
   min_nights: 6
   max_nights: 15
+  night_ranges: {KEF: [7, 8]}   # İzlanda: 1 hafta / 8-9 günlük tatil
+  extra_stays: {KEF: [7]}       # Ignav'da İzlanda için 8 geceye ek olarak 7 gece de taranır
   google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
   # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
   budgets: {TYO: 500, OSA: 500, SEL: 480, BKK: 420, HKT: 450, DPS: 550, SIN: 450, KUL: 400,

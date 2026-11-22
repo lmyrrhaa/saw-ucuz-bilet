@@ -520,7 +520,9 @@ def main(api=None):
                         continue
                     o_d, b_d = to_date(it["departure_at"][:10]), to_date(it["return_at"][:10])
                     nights = (b_d - o_d).days
-                    if not (lh_cfg.get("min_nights", 6) <= nights <= lh_cfg.get("max_nights", 15)):
+                    lo, hi = (lh_cfg.get("night_ranges") or {}).get(
+                        c, [lh_cfg.get("min_nights", 6), lh_cfg.get("max_nights", 15)])
+                    if not (lo <= nights <= hi):
                         continue
                     k = f"{c}|{o_d}|{b_d}"
                     if k not in lh_avia or it["price"] < lh_avia[k]["price"]:
