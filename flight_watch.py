@@ -923,16 +923,22 @@ def main(api=None):
         elif (dt.datetime.now(dt.timezone.utc)
               - dt.datetime.fromisoformat(v.get("found", "2000-01-01T00:00+00:00"))).total_seconds() < 86400:
             pending[k] = v                    # Google doğrulaması 24 saat geçerli
-    # şehir bekleme süresi: bir şehir bildirildiyse X gün boyunca sadece %10+ daha ucuzsa tekrar gelir
+    # şehir rekoru: şehir başına son 30 günde bildirilen en düşük fiyat. Sadece rekorun altı bildirilir;
+    # rekora eşit fiyat en fazla 7 günde bir gelir. 30 günü geçen rekor silinir (fiyatlar yükselirse sıfırlanır).
     cooldown_h = cfg.get("city_cooldown_days", 7) * 24
+    record_h = cfg.get("city_record_days", 30) * 24
     now_c = dt.datetime.now(dt.timezone.utc)
-    city_seen = {c: v for c, v in load_json(CITY_FILE, {}).items()
-                 if (now_c - dt.datetime.fromisoformat(v["ts"])).total_seconds() / 3600 < cooldown_h}
+
+    def age_h(ts):
+        return (now_c - dt.datetime.fromisoformat(ts)).total_seconds() / 3600
+
+    city_seen = {c: v for c, v in load_json(CITY_FILE, {}).items() if age_h(v["ts"]) < record_h}
     if not CITY_FILE.exists():           # ilk kurulum: daha önce bildirilenlerden şehir başına en ucuzu al
         for k, v in state.items():
             c = k.split("|")[0]
             if c not in city_seen or v < city_seen[c]["price"]:
-                city_seen[c] = {"price": round(v, 1), "ts": now_c.isoformat(timespec="minutes")}
+                city_seen[c] = {"price": round(v, 1), "ts": now_c.isoformat(timespec="minutes"),
+                                "sent": now_c.isoformat(timespec="minutes")}
         CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
     cached_new = []
     for k, d in deals.items():
@@ -940,8 +946,9 @@ def main(api=None):
         if prev is not None and d["price"] > prev * drop:
             continue
         cs = city_seen.get(d["dest"])
-        if cs and d["price"] > cs["price"] * drop:
-            state[k] = d["price"]        # aynı şehir, benzer fiyat (yeni tarih): sessizce kaydet, bildirme
+        if cs and (d["price"] > cs["price"] + 0.5
+                   or (d["price"] >= cs["price"] - 0.5 and age_h(cs.get("sent", cs["ts"])) < cooldown_h)):
+            state[k] = d["price"]        # şehir rekorundan pahalı ya da eşit (yakında bildirildi): sessizce kaydet
             continue
         d["prev"] = prev
         if d.get("live"):
@@ -989,8 +996,12 @@ def main(api=None):
             chunk += b_txt
             for d in [best] + others:
                 state[d["key"]] = d["price"]
-            city_seen[best["dest"]] = {"price": round(best["price"], 1),
-                                       "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")}
+            now_s = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
+            cs = city_seen.get(best["dest"])
+            if not cs or best["price"] < cs["price"]:     # yeni şehir rekoru
+                city_seen[best["dest"]] = {"price": round(best["price"], 1), "ts": now_s, "sent": now_s}
+            else:
+                cs["sent"] = now_s
         send_telegram(chunk)
         CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
 
