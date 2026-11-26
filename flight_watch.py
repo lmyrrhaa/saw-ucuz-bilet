@@ -37,6 +37,7 @@ SERP_CHECKED = ROOT / "data" / "serpapi_checked.json"
 META_FILE = ROOT / "data" / "meta.json"
 IGNAV_USAGE = ROOT / "data" / "ignav_usage.json"
 MONTHLY_FILE = ROOT / "data" / "monthly_stats.json"
+CITY_FILE = ROOT / "data" / "city_notified.json"   # şehir başına son bildirilen en iyi fiyat
 
 # ---------- aylık toplu hesap (her ayın 1'inde Telegram raporu, bütçe ayarı için) ----------
 STATS = {}
@@ -922,10 +923,25 @@ def main(api=None):
         elif (dt.datetime.now(dt.timezone.utc)
               - dt.datetime.fromisoformat(v.get("found", "2000-01-01T00:00+00:00"))).total_seconds() < 86400:
             pending[k] = v                    # Google doğrulaması 24 saat geçerli
+    # şehir bekleme süresi: bir şehir bildirildiyse X gün boyunca sadece %10+ daha ucuzsa tekrar gelir
+    cooldown_h = cfg.get("city_cooldown_days", 7) * 24
+    now_c = dt.datetime.now(dt.timezone.utc)
+    city_seen = {c: v for c, v in load_json(CITY_FILE, {}).items()
+                 if (now_c - dt.datetime.fromisoformat(v["ts"])).total_seconds() / 3600 < cooldown_h}
+    if not CITY_FILE.exists():           # ilk kurulum: daha önce bildirilenlerden şehir başına en ucuzu al
+        for k, v in state.items():
+            c = k.split("|")[0]
+            if c not in city_seen or v < city_seen[c]["price"]:
+                city_seen[c] = {"price": round(v, 1), "ts": now_c.isoformat(timespec="minutes")}
+        CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
     cached_new = []
     for k, d in deals.items():
         prev = state.get(k)
         if prev is not None and d["price"] > prev * drop:
+            continue
+        cs = city_seen.get(d["dest"])
+        if cs and d["price"] > cs["price"] * drop:
+            state[k] = d["price"]        # aynı şehir, benzer fiyat (yeni tarih): sessizce kaydet, bildirme
             continue
         d["prev"] = prev
         if d.get("live"):
@@ -973,7 +989,10 @@ def main(api=None):
             chunk += b_txt
             for d in [best] + others:
                 state[d["key"]] = d["price"]
+            city_seen[best["dest"]] = {"price": round(best["price"], 1),
+                                       "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")}
         send_telegram(chunk)
+        CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
 
     live_all = [deser(v) for v in pending.values()]
     instant = [d for d in live_all if d["price"] <= d["budget"] * instant_ratio]
@@ -1027,12 +1046,14 @@ def main(api=None):
     if once.get("preview") and deals:
         # yeni görünüm önizlemesi: bildirim durumunu değiştirmeden en iyi 5 yeri gönder
         saved_state, saved_max = dict(state), cfg.get("max_cities_per_message")
+        saved_city = {c: dict(v) for c, v in city_seen.items()}
         cfg["max_cities_per_message"] = 5
         rate = rate or eur_try()
         send_split("🧪 <b>ÖNİZLEME</b> <i>(yeni görünüm, daha önce bildirilenler dahil)</i>",
                    list(deals.values()))
         state.clear()
         state.update(saved_state)
+        CITY_FILE.write_text(json.dumps(saved_city, indent=1), encoding="utf-8")
         cfg["max_cities_per_message"] = saved_max
         sent_any = True
     if manual and not sent_any:
