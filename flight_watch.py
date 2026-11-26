@@ -898,7 +898,9 @@ def main(api=None):
     drop = 1 - cfg["renotify_drop_pct"] / 100
     instant_ratio = 1 - cfg.get("instant_below_budget_pct", 40) / 100
     tr_now = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
-    manual = os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
+    # cron-job.org da "workflow_dispatch" ile tetiklediği için elle çalıştırma ayırt edilemez;
+    # özet sadece 09/21'de (ya da data/once.json içinde {"digest": true} varsa) gönderilir
+    manual = bool(once.get("digest"))
     last_digest = load_json(META_FILE, {}).get("last_digest")
     hours_since = ((dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last_digest)).total_seconds()
                    / 3600 if last_digest else 1e9)
@@ -1067,8 +1069,6 @@ def main(api=None):
         CITY_FILE.write_text(json.dumps(saved_city, indent=1), encoding="utf-8")
         cfg["max_cities_per_message"] = saved_max
         sent_any = True
-    if manual and not sent_any:
-        send_telegram("ℹ️ Manuel tarama tamamlandı — şu an yeni fırsat yok.")
 
     print(f"{len(deals)} bütçe altı uçuş · bekleyen canlı: {len(pending)} · "
           f"gönderilen canlı: {len(to_send)} ({'özet' if digest_now else 'anlık'}) · "
