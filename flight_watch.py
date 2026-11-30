@@ -773,9 +773,12 @@ def main(api=None):
                                     "city_name": f"🚆 {reg['name']} turu", "price": p, "budget": bud,
                                     "region": "tur", "label": f"🧳 {tw['name']}", "out": d, "back": b,
                                     "airline": "",
-                                    "kind": (f"✈️ gidiş <b>{nm(A)}</b> ({po[A][0] / rate_try:.0f}€) · "
-                                             f"dönüş <b>{nm(B)}</b> ({pb[B][0] / rate_try:.0f}€)\n"
-                                             f"🚆 {reg.get('route', '')} (tren fiyatı dahil değil)"),
+                                    "kind": ("🧭 <b>Plan</b> (çok şehirli tur: bir şehre uç, trenle gez, başka şehirden dön)\n"
+                                             f"1️⃣ ✈️ İstanbul → <b>{nm(A)}</b> · {day_txt(d)} · {po[A][0] / rate_try:.0f}€\n"
+                                             f"2️⃣ 🚆 {' → '.join(nm(x) for x in [A] + [x for x in reg['cities'] if x not in (A, B)] + [B])}"
+                                             " (tren/otobüs, kendin ayarlarsın)\n"
+                                             f"3️⃣ ✈️ <b>{nm(B)}</b> → İstanbul · {day_txt(b)} · {pb[B][0] / rate_try:.0f}€\n"
+                                             "💡 Fiyat = 2 uçuşun toplamı, tren dahil değil. Biletleri ayrı ayrı tek yön al."),
                                     "live": True, "src": "ignav",
                                     "link": gflights_link(search_origin, ap2city.get(A, A), d, None),
                                 }
