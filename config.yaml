@@ -48,6 +48,8 @@ tours:
        # Ağustos yüksek sezon: tur bütçeleri 30 Kasım'da görülen Ağustos en düşük fiyatına yakın
        budgets: {"Benelüks + Paris": 310, "İtalya": 310, "İspanya": 335, "Güney Fransa": 295,
                  "Almanya + Avusturya": 235}}
+    - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
+    - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
     - {name: "Benelüks + Paris", cities: [AMS, BRU, PAR, CGN], budget: 220,
        route: "Amsterdam → Brüksel → Paris"}
