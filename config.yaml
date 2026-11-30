@@ -48,15 +48,15 @@ tours:
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
-    - {name: "Benelüks + Paris", cities: [AMS, BRU, PAR, CGN], budget: 160,
+    - {name: "Benelüks + Paris", cities: [AMS, BRU, PAR, CGN], budget: 220,
        route: "Amsterdam → Brüksel → Paris"}
-    - {name: "İtalya", cities: [ROM, FLR, VCE, MIL], budget: 170,
+    - {name: "İtalya", cities: [ROM, FLR, VCE, MIL], budget: 265,
        route: "Venedik → Floransa → Roma"}
-    - {name: "İspanya", cities: [MAD, BCN, SVQ], budget: 190,
+    - {name: "İspanya", cities: [MAD, BCN, SVQ], budget: 325,
        route: "Barselona → Madrid → Sevilla"}
-    - {name: "İskandinavya", cities: [CPH, STO, OSL], budget: 190,
+    - {name: "İskandinavya", cities: [CPH, STO, OSL], budget: 220,
        route: "Kopenhag → Stockholm → Oslo"}
-    - {name: "Kafkasya", cities: [TBS, BUS, KUT, EVN, GYD], budget: 140,
+    - {name: "Kafkasya", cities: [TBS, BUS, KUT, EVN, GYD], budget: 125,
        route: "Bakü → Tiflis → Kutaisi → Batum"}
     - {name: "Polonya", cities: [KRK, WAW, GDN, WRO], budget: 150,
        route: "Krakov → Varşova → Gdańsk / Wrocław"}
@@ -64,17 +64,17 @@ tours:
        route: "Porto → Lizbon → Faro"}
     - {name: "Baltıklar", cities: [VNO, RIX, TLL], budget: 170,
        route: "Vilnius → Riga → Tallinn (otobüs)"}
-    - {name: "İsviçre", cities: [ZRH, GVA, BSL], budget: 190,
+    - {name: "İsviçre", cities: [ZRH, GVA, BSL], budget: 225,
        route: "Zürih → Lucerne → Cenevre"}
-    - {name: "Güney Fransa", cities: [NCE, MRS, LYS], budget: 180,
+    - {name: "Güney Fransa", cities: [NCE, MRS, LYS], budget: 275,
        route: "Nice → Marsilya → Lyon"}
     - {name: "Sicilya", cities: [PMO, CTA], budget: 180,
        route: "Palermo → Catania"}
     - {name: "Güney İtalya", cities: [NAP, BRI], budget: 160,
        route: "Napoli → Bari"}
-    - {name: "Balkan (Slovenya–Hırvatistan)", cities: [LJU, ZAG], budget: 140,
+    - {name: "Balkan (Slovenya–Hırvatistan)", cities: [LJU, ZAG], budget: 215,
        route: "Ljubljana → Zagreb (→ Trieste)"}
-    - {name: "Almanya + Avusturya", cities: [MUC, SZG, VIE], budget: 150,
+    - {name: "Almanya + Avusturya", cities: [MUC, SZG, VIE], budget: 190,
        route: "Münih → Salzburg → Viyana"}
 
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
@@ -92,9 +92,7 @@ long_haul:
   extra_stays: {KEF: [7]}       # Ignav'da İzlanda için 8 geceye ek olarak 7 gece de taranır
   google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
   # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
-  budgets: {TYO: 500, OSA: 500, SEL: 480, BKK: 420, HKT: 450, DPS: 550, SIN: 450, KUL: 400,
-            HAN: 430, MLE: 550, CMB: 450, DXB: 200, NYC: 500, CUN: 700, CPT: 600,
-            KEF: 300}   # İzlanda: aktarmalı, 1 haftalık
+  budgets: {TYO: 500, OSA: 500, SEL: 450, BKK: 460, HKT: 480, DPS: 515, SIN: 530, KUL: 390, HAN: 550, MLE: 480, CMB: 430, DXB: 225, NYC: 430, CUN: 705, CPT: 675, KEF: 245}   # 1. hafta en düşüğe yakın; TYO/OSA hedef 500 (20-25 bin TL)
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
     - name: "Shut-down 14 gün"
@@ -147,16 +145,33 @@ tier1_cities:
    NYC, LAX, MIA, SFO, CHI, MEX, CUN, RIO]
 
 # İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
-city_budgets:
-  PAR: 140   # Google Flights 6 ay min 154
-  ROM: 140   # 151
-  AMS: 140   # 156
-  VCE: 140   # 161
-  MIL: 130   # 143
-  NCE: 130   # 141
-  BCN: 170   # 195
-  MAD: 170   # 197
-  DUB: 165   # 188
+city_budgets:   # 1. hafta verisi (22–30 Kasım): görülen en düşük fiyata yakın (5€'ya yuvarlanmış)
+  BER: 110
+  MUC: 110
+  LON: 140
+  KUT: 105
+  PAR: 130
+  CGN: 100
+  BRU: 115
+  STO: 145
+  GVA: 120
+  BCN: 175
+  ROM: 145
+  CPH: 125
+  MAD: 180
+  MIL: 140
+  STR: 115
+  AMS: 155
+  BAK: 125
+  GYD: 125
+  TBS: 125
+  BUS: 135
+  VCE: 170
+  EVN: 145
+  HEL: 205
+  OSL: 215
+  NCE: 130
+  DUB: 165
 
 # Ülke → bölge eşlemesi (ISO-2)
 regions:
