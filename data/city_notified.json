@@ -258,5 +258,90 @@
   "price": 333.6,
   "ts": "2026-11-30T09:13+00:00",
   "sent": "2026-11-30T09:13+00:00"
+ },
+ "TOUR-Kafkasya|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 125.5,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "ECN|SD": {
+  "price": 109.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-G\u00fcney Fransa|\ud83e\uddf3 Kurban Bayram\u0131 9 g\u00fcn": {
+  "price": 271.4,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-Almanya + Avusturya|\ud83e\uddf3 Kurban Bayram\u0131 9 g\u00fcn": {
+  "price": 188.8,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-\u0130talya|\ud83e\uddf3 Kurban Bayram\u0131 9 g\u00fcn": {
+  "price": 264.7,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-\u0130svi\u00e7re|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 220.9,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-Balkan (Slovenya\u2013H\u0131rvatistan)|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 212.3,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-Benel\u00fcks + Paris|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 307.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-\u0130skandinavya|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 218.1,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-G\u00fcney Fransa|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 293.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-\u0130spanya|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 333.6,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-\u0130talya|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 309.2,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "TOUR-Almanya + Avusturya|\ud83e\uddf3 Shut-down (1 hafta)": {
+  "price": 234.6,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "SSH": {
+  "price": 107.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "BUS": {
+  "price": 134.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "HAN": {
+  "price": 549.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
+ },
+ "BKK": {
+  "price": 460.0,
+  "ts": "2026-11-30T12:13+00:00",
+  "sent": "2026-11-30T12:13+00:00"
  }
 }
