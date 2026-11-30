@@ -198,6 +198,18 @@ weekend_patterns:
 # Ağustos shut-down: bu aralıktaki fırsatlar Telegram'da ayrı başlıkla en altta listelenir
 shutdown: {start: 2027-08-21, end: 2027-09-05}
 
+# Resmi tatiller: bunlardan otomatik "köprü" gidiş-dönüşleri üretilir (1 gün izinle en az 4 gün)
+public_holidays:
+  - {name: "Yılbaşı",          start: 2027-01-01}
+  - {name: "Ramazan Bayramı",  start: 2027-03-09, end: 2027-03-11}
+  - {name: "23 Nisan",         start: 2027-04-23}
+  - {name: "1 Mayıs",          start: 2027-05-01}
+  - {name: "Kurban Bayramı",   start: 2027-05-16, end: 2027-05-19}
+  - {name: "19 Mayıs",         start: 2027-05-19}
+  - {name: "15 Temmuz",        start: 2027-07-15}
+  - {name: "30 Ağustos",       start: 2027-08-30}
+  - {name: "29 Ekim",          start: 2027-10-29}
+
 holiday_windows:
   - {name: "Yılbaşı (izinsiz)",            out: 2026-12-31, back: 2027-01-03, leave: 0}
   - {name: "Yılbaşı uzun",                 out: 2026-12-26, back: 2027-01-03, leave: 4}

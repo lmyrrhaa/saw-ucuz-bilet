@@ -228,6 +228,31 @@ def build_windows(cfg, today):
             label = f"🎉 {h['name']}" + (f" ({leave} gün izin)" if leave else "")
             windows.append({"label": label, "out": out, "back": back})
 
+    # köprü tatilleri: resmi tatile 1 gün izin ekleyerek en az 4 günlük boşluk yakalayan gidiş-dönüşler
+    hol = {}
+    for ph in cfg.get("public_holidays", []):
+        d0, d1 = to_date(ph["start"]), to_date(ph.get("end", ph["start"]))
+        while d0 <= d1:
+            hol.setdefault(d0, ph["name"])
+            d0 += dt.timedelta(days=1)
+    off = lambda d: d.weekday() >= 5 or d in hol
+    for h in sorted(hol):
+        for k in range(-4, 5):
+            L = h + dt.timedelta(days=k)
+            if off(L):
+                continue
+            free = lambda d: off(d) or d == L
+            a_, b_ = L, L
+            while free(a_ - dt.timedelta(days=1)):
+                a_ -= dt.timedelta(days=1)
+            while free(b_ + dt.timedelta(days=1)):
+                b_ += dt.timedelta(days=1)
+            if not (a_ <= h <= b_) or (b_ - a_).days < 3 or not (today < a_ <= h_end):
+                continue
+            names = " + ".join(dict.fromkeys(hol[x] for x in sorted(hol) if a_ <= x <= b_))
+            windows.append({"label": f"🎉 Köprü · {names} ({WEEKDAYS_TR[L.weekday()]} 1 gün izin)",
+                            "out": a_, "back": b_})
+
     # aynı tarih çifti hem hafta sonu hem tatilse tatil etiketini tut
     uniq = {}
     for w in windows:
