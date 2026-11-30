@@ -983,7 +983,44 @@ def main(api=None):
     def age_h(ts):
         return (now_c - dt.datetime.fromisoformat(ts)).total_seconds() / 3600
 
-    city_seen = {c: v for c, v in load_json(CITY_FILE, {}).items() if age_h(v["ts"]) < record_h}
+    sd = cfg.get("shutdown") or {}
+    sd_s, sd_e = (to_date(sd["start"]), to_date(sd["end"])) if sd else (None, None)
+
+    def is_sd(d):     # tarihleri tamamen Ağustos shut-down dönemi içinde mi
+        return bool(sd) and d["out"] >= sd_s and (d["back"] or d["out"]) <= sd_e
+
+    def rkey(d):
+        """Rekor anahtarı: şehir; shut-down tarihleri ve her tur dönemi ayrı rekor tutar."""
+        k = d["dest"]
+        if d["dest"].startswith("TOUR-"):
+            k += "|" + d["label"]
+        elif is_sd(d):
+            k += "|SD"
+        return k
+
+    _raw = load_json(CITY_FILE, {})
+    city_seen = {c: v for c, v in _raw.items() if isinstance(v, dict) and age_h(v["ts"]) < record_h}
+    if _raw and not any("|" in c for c in _raw):
+        # tek seferlik geçiş: dönem bazlı rekorları (tur dönemi / shut-down) daha önce bildirilenlerden kur
+        tw_label = {}
+        for tw in (cfg.get("tours") or {}).get("windows") or []:
+            d0 = to_date(tw["start"])
+            while d0 <= to_date(tw["end"]):
+                tw_label[(d0, d0 + dt.timedelta(days=tw["nights"]))] = f"🧳 {tw['name']}"
+                d0 += dt.timedelta(days=1)
+        for k, v in state.items():
+            c, o_s, b_s = k.split("|")
+            if b_s == "OW":
+                continue
+            o_d, b_d = to_date(o_s), to_date(b_s)
+            lab = tw_label.get((o_d, b_d), "") if c.startswith("TOUR-") else ""
+            if c.startswith("TOUR-") and not lab:
+                continue
+            rk = rkey({"dest": c, "label": lab, "out": o_d, "back": b_d})
+            if rk != c and (rk not in city_seen or v < city_seen[rk]["price"]):
+                city_seen[rk] = {"price": round(v, 1), "ts": now_c.isoformat(timespec="minutes"),
+                                 "sent": now_c.isoformat(timespec="minutes")}
+        CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
     if not CITY_FILE.exists():           # ilk kurulum: daha önce bildirilenlerden şehir başına en ucuzu al
         for k, v in state.items():
             c = k.split("|")[0]
@@ -996,7 +1033,7 @@ def main(api=None):
         prev = state.get(k)
         if prev is not None and d["price"] > prev * drop:
             continue
-        cs = city_seen.get(d["dest"])
+        cs = city_seen.get(rkey(d))
         if cs and (d["price"] > cs["price"] + 0.5
                    or (d["price"] >= cs["price"] - 0.5 and age_h(cs.get("sent", cs["ts"])) < cooldown_h)):
             state[k] = d["price"]        # şehir rekorundan pahalı ya da eşit (yakında bildirildi): sessizce kaydet
@@ -1048,11 +1085,13 @@ def main(api=None):
             for d in [best] + others:
                 state[d["key"]] = d["price"]
             now_s = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
-            cs = city_seen.get(best["dest"])
-            if not cs or best["price"] < cs["price"]:     # yeni şehir rekoru
-                city_seen[best["dest"]] = {"price": round(best["price"], 1), "ts": now_s, "sent": now_s}
-            else:
-                cs["sent"] = now_s
+            for d in [best] + others:                     # her dönem/şehir için rekoru güncelle
+                rk = rkey(d)
+                cs = city_seen.get(rk)
+                if not cs or d["price"] < cs["price"]:
+                    city_seen[rk] = {"price": round(d["price"], 1), "ts": now_s, "sent": now_s}
+                else:
+                    cs["sent"] = now_s
         send_telegram(chunk)
         CITY_FILE.write_text(json.dumps(city_seen, indent=1), encoding="utf-8")
 
@@ -1061,11 +1100,6 @@ def main(api=None):
     to_send = live_all if digest_now else instant
     rate = eur_try() if (to_send or cached_new) else None
     sent_any = False
-    sd = cfg.get("shutdown") or {}
-    sd_s, sd_e = (to_date(sd["start"]), to_date(sd["end"])) if sd else (None, None)
-
-    def is_sd(d):     # tarihleri tamamen Ağustos shut-down dönemi içinde mi
-        return bool(sd) and d["out"] >= sd_s and (d["back"] or d["out"]) <= sd_e
 
     def send_split(title, items):
         """Normal fırsatlar üstte; shut-down tarihleri ayrı başlıkla en altta."""
