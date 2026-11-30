@@ -263,14 +263,33 @@ def build_windows(cfg, today):
 
 
 # ---------- API ----------
+AV = {"t0": None, "n429": 0, "off": False}   # Aviasales hız sınırı koruması
+
+
 def api_get(token, params, tag):
+    """Aviasales isteği. Hız sınırına (429) takılırsa ya da toplam süre 6 dakikayı geçerse
+    bu çalışmada kalan Aviasales istekleri atlanır (tarama kilitlenmesin)."""
+    if AV["t0"] is None:
+        AV["t0"] = time.time()
+    if AV["off"]:
+        return []
+    if time.time() - AV["t0"] > 360:
+        AV["off"] = True
+        print("[uyarı] Aviasales süre sınırı (6 dk) doldu, kalan istekler atlandı", file=sys.stderr)
+        return []
     base = {"sorting": "price", "unique": "false", "limit": 1000}
     for attempt in range(3):
         try:
             r = requests.get(API, params={**base, **params}, headers={"X-Access-Token": token,
                              "Accept-Encoding": "gzip, deflate"}, timeout=30)
             if r.status_code == 429:
-                time.sleep(5 * (attempt + 1))
+                AV["n429"] += 1
+                if AV["n429"] >= 6:
+                    AV["off"] = True
+                    print("[uyarı] Aviasales hız sınırı (429), bu çalışmada kalan istekler atlandı",
+                          file=sys.stderr)
+                    return []
+                time.sleep(3 * (attempt + 1))
                 continue
             r.raise_for_status()
             j = r.json()
