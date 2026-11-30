@@ -1175,4 +1175,9 @@ def run_safely():
 
 
 if __name__ == "__main__":
+    try:   # GitHub kayıtlarında çıktı anında görünsün (takılırsa nerede olduğu belli olsun)
+        sys.stdout.reconfigure(line_buffering=True)
+        sys.stderr.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     run_safely()

@@ -40,7 +40,7 @@ class Ignav:
                 "departure_date_range": {"start": start.isoformat(), "end": end.isoformat()}}
         if stay_days is not None:
             body["stay_days"] = stay_days
-        r = requests.post(URL, json=body, timeout=90,
+        r = requests.post(URL, json=body, timeout=40,
                           headers={"X-Api-Key": self.key, "Content-Type": "application/json"})
         self.calls += 1
         if r.status_code == 424:          # faturalanmaz, sonra tekrar denenir
@@ -57,7 +57,7 @@ class Ignav:
         """En ucuz uçuşun ayrıntısı: (fiyat, 'AJet VF59 15:00')"""
         body = {"origin": origin, "destination": dest, "departure_date": day,
                 "max_stops": max_stops, "market": self.market}
-        r = requests.post(URL_OW, json=body, timeout=90,
+        r = requests.post(URL_OW, json=body, timeout=40,
                           headers={"X-Api-Key": self.key, "Content-Type": "application/json"})
         self.calls += 1
         r.raise_for_status()
@@ -222,7 +222,11 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
     need_back = {w["back"] for w in windows}
     todo = plan(cfg, need_out, need_back, checked, today, now)[:n]
     ig = Ignav(key, cfg.get("ignav_market", "TR"))
+    t0 = time.time()
     for _r, _ahead, direction, ap, m, ckey in todo:
+        if time.time() - t0 > cfg.get("ignav_time_budget_s", 300):   # Ignav yavaşsa çalışmayı kilitlemesin
+            print("[uyarı] Ignav süre sınırı doldu, kalanlar sonraki çalışmaya", file=sys.stderr)
+            break
         start, end = month_block(m, today)
         if end < start:
             continue
@@ -243,6 +247,7 @@ def run(cfg, key, origin, windows, today, usage_path, cache_path, reserved=0):
                 checked[ckey] = now.isoformat(timespec="minutes")
                 continue
             ig.errors += 1
+            checked[ckey] = now.isoformat(timespec="minutes")   # hata/zaman aşımı: hemen tekrar deneme
             print(f"[uyarı] Ignav {o}->{d} {m:%Y-%m}: {e}", file=sys.stderr)
             if ig.errors >= 5 and ig.errors > ig.calls / 2:
                 print("[uyarı] Ignav çok hata veriyor, durduruluyor", file=sys.stderr)
@@ -338,7 +343,11 @@ def long_haul(cfg, key, today, usage_path, cache_path):
             due.append((age / t[5], t))
     due.sort(key=lambda x: -x[0])
     ig = Ignav(key, cfg.get("ignav_market", "TR"))
+    t0 = time.time()
     for _r, (tk, c, start, end, st, _rh, label) in due[:max(0, n)]:
+        if time.time() - t0 > cfg.get("ignav_lh_time_budget_s", 180):
+            print("[uyarı] Ignav uzun mesafe süre sınırı doldu", file=sys.stderr)
+            break
         try:
             res = ig.cheapest(lh.get("origin", "IST"), c, start, end, lh.get("max_stops", 1), st)
         except Exception as e:
