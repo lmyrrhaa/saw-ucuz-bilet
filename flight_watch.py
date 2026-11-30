@@ -759,8 +759,10 @@ def main(api=None):
                                 if A == B and not tours.get("allow_same_city", False):
                                     continue
                                 p = (po[A][0] + pb[B][0]) / rate_try
-                                stat("tur", reg["name"], reg["name"], p, reg["budget"], d, b, f"{A}→{B}")
-                                if p > reg["budget"]:
+                                bud = (tw.get("budgets") or {}).get(reg["name"], reg["budget"])
+                                stat("tur", f"{reg['name']}|{tw['name']}", f"{reg['name']} · {tw['name']}",
+                                     p, bud, d, b, f"{A}→{B}")
+                                if p > bud:
                                     continue
                                 nm = lambda c: cities.get(ap2city.get(c, c), [c])[0]
                                 key = f"TOUR-{reg['name']}|{d}|{b}"
@@ -768,7 +770,7 @@ def main(api=None):
                                     continue      # aynı tarihler için en ucuz giriş/çıkış ikilisi kalsın
                                 deals[key] = {
                                     "key": key, "origin": search_origin, "dest": f"TOUR-{reg['name']}",
-                                    "city_name": f"🚆 {reg['name']} turu", "price": p, "budget": reg["budget"],
+                                    "city_name": f"🚆 {reg['name']} turu", "price": p, "budget": bud,
                                     "region": "tur", "label": f"🧳 {tw['name']}", "out": d, "back": b,
                                     "airline": "",
                                     "kind": (f"✈️ gidiş <b>{nm(A)}</b> ({po[A][0] / rate_try:.0f}€) · "

@@ -38,13 +38,16 @@ ignav_airports: [BER, MUC, GVA, AMS, BRU, PAR, LON, ROM, MIL, VCE, CGN, BCN,
 
 # Sabiha'dan aktarmasız uçuş olmayan şehirler İstanbul Havalimanı'ndan aranır
 ignav_origin_fallback: IST    # SAW'dan direkt uçuş yoksa (ücretsiz 424) aynı arama İstanbul Havalimanı'ndan yapılır
-ignav_origin_overrides: {FLR: IST}
+ignav_origin_overrides: {FLR: IST, KRK: IST, GDN: IST, WRO: IST, OPO: IST, LIS: IST, FAO: IST, VNO: IST, RIX: IST, TLL: IST, PMO: IST, CTA: IST, BRI: IST}   # SAW'dan direkt yok / eksik
 
 # Çok şehirli turlar: A şehrine uç, aradaki şehirleri trenle gez, B şehrinden dön (2 tek yön toplamı)
 tours:
   allow_same_city: false
   windows:
-    - {name: "Shut-down (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7}   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
+    - {name: "Shut-down (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7,   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
+       # Ağustos yüksek sezon: tur bütçeleri 30 Kasım'da görülen Ağustos en düşük fiyatına yakın
+       budgets: {"Benelüks + Paris": 310, "İtalya": 310, "İspanya": 335, "Güney Fransa": 295,
+                 "Almanya + Avusturya": 235}}
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
