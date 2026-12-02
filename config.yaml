@@ -69,7 +69,7 @@ tours:
        route: "Vilnius → Riga → Tallinn (otobüs)"}
     - {name: "İsviçre", cities: [ZRH, GVA, BSL], budget: 225,
        route: "Zürih → Lucerne → Cenevre"}
-    - {name: "Güney Fransa", cities: [NCE, MRS, LYS], budget: 275,
+    - {name: "Güney Fransa", cities: [NCE, MRS, LYS], budget: 255,
        route: "Nice → Marsilya → Lyon"}
     - {name: "Sicilya", cities: [PMO, CTA], budget: 180,
        route: "Palermo → Catania"}
@@ -77,7 +77,7 @@ tours:
        route: "Napoli → Bari"}
     - {name: "Balkan (Slovenya–Hırvatistan)", cities: [LJU, ZAG], budget: 215,
        route: "Ljubljana → Zagreb (→ Trieste)"}
-    - {name: "Almanya + Avusturya", cities: [MUC, SZG, VIE], budget: 190,
+    - {name: "Almanya + Avusturya", cities: [MUC, SZG, VIE], budget: 175,
        route: "Münih → Salzburg → Viyana"}
 
 # Uzun mesafe gidiş-dönüş — İstanbul Havalimanı kalkışlı, 1 aktarmaya kadar
@@ -95,7 +95,7 @@ long_haul:
   extra_stays: {KEF: [7]}       # Ignav'da İzlanda için 8 geceye ek olarak 7 gece de taranır
   google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
   # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
-  budgets: {TYO: 500, OSA: 500, SEL: 450, BKK: 460, HKT: 480, DPS: 515, SIN: 530, KUL: 390, HAN: 550, MLE: 480, CMB: 430, DXB: 225, NYC: 430, CUN: 705, CPT: 675, KEF: 245}   # 1. hafta en düşüğe yakın; TYO/OSA hedef 500 (20-25 bin TL)
+  budgets: {TYO: 500, OSA: 500, SEL: 450, BKK: 425, HKT: 480, DPS: 515, SIN: 530, KUL: 360, HAN: 510, MLE: 445, CMB: 430, DXB: 205, NYC: 430, CUN: 705, CPT: 625, KEF: 225}   # 1. hafta en düşüğe yakın; TYO/OSA hedef 500 (20-25 bin TL)
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
     - name: "Shut-down 14 gün"
@@ -148,12 +148,20 @@ tier1_cities:
    NYC, LAX, MIA, SFO, CHI, MEX, CUN, RIO]
 
 # İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
-city_budgets:   # 1. hafta verisi (22–30 Kasım): görülen en düşük fiyata yakın (5€'ya yuvarlanmış)
-  BER: 110
+city_budgets:   # 2 Aralık: sık bildirim gelenler en düşük fiyatın ~%7 altına çekildi (sadece gerçek düşüşler)
+  ECN: 55
+  TIA: 80
+  SSH: 100
+  HRG: 100
+  KRR: 80
+  ATH: 75
+  BUD: 80
+  VIE: 105
+  BER: 100
   MUC: 110
   LON: 140
-  KUT: 105
-  PAR: 130
+  KUT: 95
+  PAR: 120
   CGN: 100
   BRU: 115
   STO: 145
@@ -161,16 +169,16 @@ city_budgets:   # 1. hafta verisi (22–30 Kasım): görülen en düşük fiyata
   BCN: 175
   ROM: 145
   CPH: 125
-  MAD: 180
+  MAD: 165
   MIL: 140
   STR: 115
   AMS: 155
   BAK: 125
   GYD: 125
   TBS: 125
-  BUS: 135
+  BUS: 125
   VCE: 170
-  EVN: 145
+  EVN: 135
   HEL: 205
   OSL: 215
   NCE: 130
