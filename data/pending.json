@@ -1,1 +1,40 @@
-{}
+{
+ "TOUR-İspanya|2027-08-21|2027-08-28": {
+  "key": "TOUR-İspanya|2027-08-21|2027-08-28",
+  "origin": "IST",
+  "dest": "TOUR-İspanya",
+  "city_name": "🚆 İspanya turu",
+  "price": 328.189124101417,
+  "budget": 335,
+  "region": "tur",
+  "label": "🧳 Shut-down (1 hafta)",
+  "airline": "",
+  "kind": "🧭 <b>Plan</b> (çok şehirli tur: bir şehre uç, trenle gez, başka şehirden dön)\n1️⃣ ✈️ İstanbul → <b>Barcelona</b> · Cmt 21 Ağu · 210€\n2️⃣ 🚆 Barcelona → Madrid → Sevilla (tren/otobüs, kendin ayarlarsın)\n3️⃣ ✈️ <b>Sevilla</b> → İstanbul · Cmt 28 Ağu · 118€\n💡 Fiyat = 2 uçuşun toplamı, tren dahil değil. Biletleri ayrı ayrı tek yön al.",
+  "live": true,
+  "src": "ignav",
+  "link": "https://www.google.com/travel/flights?q=One%20way%20flights%20from%20Istanbul%20to%20BCN%20on%202027-08-21",
+  "prev": null,
+  "out": "2027-08-21",
+  "back": "2027-08-28",
+  "found": "2026-12-08T12:08+00:00"
+ },
+ "TOUR-İspanya|2027-08-22|2027-08-29": {
+  "key": "TOUR-İspanya|2027-08-22|2027-08-29",
+  "origin": "IST",
+  "dest": "TOUR-İspanya",
+  "city_name": "🚆 İspanya turu",
+  "price": 324.76165564765626,
+  "budget": 335,
+  "region": "tur",
+  "label": "🧳 Shut-down (1 hafta)",
+  "airline": "",
+  "kind": "🧭 <b>Plan</b> (çok şehirli tur: bir şehre uç, trenle gez, başka şehirden dön)\n1️⃣ ✈️ İstanbul → <b>Barcelona</b> · Paz 22 Ağu · 213€\n2️⃣ 🚆 Barcelona → Madrid → Sevilla (tren/otobüs, kendin ayarlarsın)\n3️⃣ ✈️ <b>Sevilla</b> → İstanbul · Paz 29 Ağu · 112€\n💡 Fiyat = 2 uçuşun toplamı, tren dahil değil. Biletleri ayrı ayrı tek yön al.",
+  "live": true,
+  "src": "ignav",
+  "link": "https://www.google.com/travel/flights?q=One%20way%20flights%20from%20Istanbul%20to%20BCN%20on%202027-08-22",
+  "prev": null,
+  "out": "2027-08-22",
+  "back": "2027-08-29",
+  "found": "2026-12-08T12:08+00:00"
+ }
+}
