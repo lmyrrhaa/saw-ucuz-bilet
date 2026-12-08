@@ -25,7 +25,7 @@ import yaml
 
 from pegasus import Pegasus, month_chunks
 from serpapi import SerpApi, allowance, pick_searches, save_usage
-from ignav import run as ignav_run, special_watches, long_haul
+from ignav import run as ignav_run, special_watches, special_trips, long_haul
 
 ROOT = Path(__file__).resolve().parent
 STATE_FILE = ROOT / "data" / "notified.json"
@@ -392,6 +392,8 @@ def gflights_link(origin, dest, out, back):
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
 
 
+AP_NAMES = {"MQM": "Mardin", "GZT": "Gaziantep", "DIY": "Diyarbakır", "GNY": "Şanlıurfa",
+            "BAL": "Batman", "ADF": "Adıyaman", "SAW": "Sabiha", "IST": "İstanbul"}
 CITY_COUNTRY = {}   # main() doldurur: şehir kodu -> ülke kodu (bayrak için)
 MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 SEP = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
@@ -713,9 +715,11 @@ def main(api=None):
 
     # ---------- Ignav: AJet/Pegasus dahil günlük fiyat takvimi (kampanya avcısı) ----------
     ig_key = os.getenv("IGNAV_KEY", "")
-    special_res, lh_res = [], []
+    special_res, lh_res, trip_res = [], [], []
     if ig_key and cfg.get("ignav", True):
         special_res, sp_used = special_watches(cfg, ig_key, IGNAV_USAGE, SPECIAL_STATE)
+        trip_res, tr_used = special_trips(cfg, ig_key, IGNAV_USAGE, SPECIAL_STATE)
+        sp_used += tr_used
         lh_res, lh_used = long_haul(cfg, ig_key, today, IGNAV_USAGE, LONGHAUL_CACHE)
         igd = ignav_run(cfg, ig_key, origin, windows, today, IGNAV_USAGE, IGNAV_CACHE,
                         reserved=sp_used + lh_used)
@@ -943,6 +947,47 @@ def main(api=None):
                 }
         save_usage(SERP_USAGE, usage)
         SERP_CHECKED.write_text(json.dumps(checked, indent=1))
+
+    # ---------- özel aramalar (ör. 1–3 Ocak Sabiha → Mardin/Antep) ----------
+    tr_now_s = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+    sp_state = load_json(SPECIAL_STATE, {})
+    for t, cur in trip_res:
+        sk = "trip:" + t["name"]
+        o_d, b_d = to_date(t["out"]), to_date(t["back"])
+        combos = sorted((po + pb, a, b) for a, po in cur.get("out", {}).items()
+                        for b, pb in cur.get("back", {}).items())
+        if not combos:
+            continue
+        best = combos[0][0]
+        rec = sp_state.get(sk, {})
+        cheaper = rec.get("last_sent") is None or best < rec["last_sent"] - 1
+        daily = tr_now_s.hour >= 9 and rec.get("last_daily") != tr_now_s.date().isoformat()
+        if not (cheaper or daily):
+            continue
+        nm = lambda c: AP_NAMES.get(c, c)
+        det = cur.get("detail") or {}
+        lines = [f"🎯 <b>Özel arama · {t['name']}</b>" + (" — <b>yeni en ucuz!</b>" if cheaper and rec.get("last_sent") else ""),
+                 f"📅 {day_txt(o_d)} → {day_txt(b_d)} · {t.get('origin', 'SAW')} çıkışlı, direkt"]
+        tl_ = lambda x: f"{x:,.0f}".replace(",", ".")
+        for i, (p, a, b) in enumerate(combos[:5]):
+            da = det.get(f"out|{a}|{round(cur['out'][a])}", "")
+            db = det.get(f"back|{b}|{round(cur['back'][b])}", "")
+            head = "🥇" if i == 0 else "•"
+            lines.append(f"{head} <b>{tl_(p)} TL</b> — gidiş {nm(a)} {tl_(cur['out'][a])} TL"
+                         + (f" ({da})" if da and i == 0 else "")
+                         + f" · dönüş {nm(b)} {tl_(cur['back'][b])} TL"
+                         + (f" ({db})" if db and i == 0 else ""))
+        _, a0, b0 = combos[0]
+        lines.append(f"🔗 <a href=\"{gflights_link(t.get('origin', 'SAW'), a0, o_d, None)}\">Gidiş</a> · "
+                     f"<a href=\"{gflights_link(b0, t.get('origin', 'SAW'), b_d, None)}\">Dönüş</a>")
+        send_telegram("\n".join(lines))
+        rec = load_json(SPECIAL_STATE, {}).get(sk, {})
+        rec["last_sent"] = best if cheaper or rec.get("last_sent") is None else min(rec["last_sent"], best)
+        if daily:
+            rec["last_daily"] = tr_now_s.date().isoformat()
+        allst = load_json(SPECIAL_STATE, {})
+        allst[sk] = rec
+        SPECIAL_STATE.write_text(json.dumps(allst, ensure_ascii=False, indent=1), encoding="utf-8")
 
     # ---------- bildirim: canlı fırsatlar günde 2 özet + çok ucuzlar anında; Aviasales ayrı özet ----------
     drop = 1 - cfg["renotify_drop_pct"] / 100

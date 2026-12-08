@@ -105,6 +105,14 @@ long_haul:
       refresh_hours: 72
 
 special_watches: []
+# Özel aramalar (kullanıcı kaldırana kadar). Gidiş ve dönüş farklı havalimanından olabilir.
+special_trips:
+  - name: "Yılbaşı Mardin–Antep"
+    origin: SAW
+    out: 2027-01-01
+    back: 2027-01-03
+    airports: [MQM, GZT, DIY, GNY, BAL]   # Mardin, Gaziantep, Diyarbakır, Şanlıurfa, Batman
+    refresh_hours: 8
 
 # Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
 oneway_watch_groups: []    # tek yön bildirimleri kapalı olduğu için SerpApi tek yön taraması da kapalı

@@ -146,6 +146,78 @@ def special_watches(cfg, key, usage_path, state_path):
     return out, ig.calls
 
 
+def special_trips(cfg, key, usage_path, state_path):
+    """Kullanıcının özel aramaları: sabit gidiş/dönüş günü, birden çok varış havalimanı (açık uçlu dahil).
+    Döner: ([(trip, {'out': {ap: fiyat_try}, 'back': {...}, 'detail': {...}, 'ts': ...})], kullanılan istek)"""
+    trips = cfg.get("special_trips") or []
+    if not trips:
+        return [], 0
+    try:
+        u = json.loads(usage_path.read_text())
+    except Exception:
+        u = {}
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=3))).date().isoformat()
+    if u.get("day") != day:
+        u.update({"day": day, "used_day": 0})
+    u.setdefault("total", 0)
+    try:
+        st = json.loads(state_path.read_text())
+    except Exception:
+        st = {}
+    ig = Ignav(key, cfg.get("ignav_market", "TR"))
+    today = dt.date.today()
+    now = dt.datetime.now(dt.timezone.utc)
+    res = []
+    for t in trips:
+        o_d, b_d = dt.date.fromisoformat(str(t["out"])), dt.date.fromisoformat(str(t["back"]))
+        if o_d <= today:
+            continue
+        sk = "trip:" + t["name"]
+        prev = st.get(sk, {})
+        age = (now - dt.datetime.fromisoformat(prev["ts"])).total_seconds() / 3600 if prev.get("ts") else 1e9
+        if age < t.get("refresh_hours", 8) or u["used_day"] >= cfg.get("ignav_daily_requests", 155):
+            if prev.get("out"):
+                res.append((t, prev))
+            continue
+        org, out_p, back_p = t.get("origin", "SAW"), {}, {}
+        for ap in t["airports"]:
+            for direction, (a, b, d) in (("out", (org, ap, o_d)), ("back", (ap, org, b_d))):
+                try:
+                    r = ig.cheapest(a, b, d, d, t.get("max_stops", 0))
+                except Exception as e:
+                    if "424" not in str(e):
+                        print(f"[uyarı] Özel arama {a}->{b}: {e}", file=sys.stderr)
+                    continue
+                p = r.get(d.isoformat())
+                if p:
+                    (out_p if direction == "out" else back_p)[ap] = p
+                time.sleep(0.2)
+        detail = dict(prev.get("detail") or {})
+        if out_p and back_p:   # en ucuz bacakların havayolu/saat bilgisi (değiştiyse)
+            for direction, prices, d in (("out", out_p, o_d), ("back", back_p, b_d)):
+                ap = min(prices, key=prices.get)
+                dk = f"{direction}|{ap}|{round(prices[ap])}"
+                if dk not in detail:
+                    try:
+                        a, b = (org, ap) if direction == "out" else (ap, org)
+                        r = ig.one_way_best(a, b, d.isoformat(), t.get("max_stops", 0))
+                        if r:
+                            detail[dk] = r[1]
+                    except Exception as e:
+                        print(f"[uyarı] Özel arama ayrıntı: {e}", file=sys.stderr)
+        cur = {"out": out_p, "back": back_p, "detail": detail, "ts": now.isoformat(timespec="minutes"),
+               "last_sent": prev.get("last_sent"), "last_daily": prev.get("last_daily")}
+        st[sk] = cur
+        res.append((t, cur))
+    u["used_day"] += ig.calls
+    u["total"] += ig.calls
+    usage_path.write_text(json.dumps(u))
+    state_path.write_text(json.dumps(st, ensure_ascii=False, indent=1))
+    if ig.calls:
+        print(f"Özel arama: {ig.calls} istek")
+    return res, ig.calls
+
+
 def month_block(month_start, today):
     last = calendar.monthrange(month_start.year, month_start.month)[1]
     return max(month_start, today + dt.timedelta(days=1)), month_start.replace(day=last)
