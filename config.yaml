@@ -46,8 +46,8 @@ tours:
   windows:
     - {name: "Shut-down (1 hafta)", start: 2027-08-21, end: 2027-08-29, nights: 7,   # 21 Ağu Cts – 5 Eyl Paz içinde 7 gece
        # Ağustos yüksek sezon: tur bütçeleri 30 Kasım'da görülen Ağustos en düşük fiyatına yakın
-       budgets: {"Benelüks + Paris": 310, "İtalya": 310, "İspanya": 335, "Güney Fransa": 295,
-                 "Almanya + Avusturya": 235}}
+       budgets: {"Benelüks + Paris": 310, "İtalya": 310, "İspanya": 335, "Güney Fransa": 260,
+                 "Almanya + Avusturya": 235, "İskandinavya": 195, "Balkan (Slovenya–Hırvatistan)": 190}}
     - {name: "Ramazan Bayramı 9 gün", start: 2027-03-06, end: 2027-03-06, nights: 8}
     - {name: "Kurban Bayramı 9 gün", start: 2027-05-15, end: 2027-05-15, nights: 8}
   regions:    # budget: iki uçuşun toplamı (EUR)
@@ -95,7 +95,7 @@ long_haul:
   extra_stays: {KEF: [7]}       # Ignav'da İzlanda için 8 geceye ek olarak 7 gece de taranır
   google_factor: 1.3         # bütçenin 1.3 katına kadar olan en iyi aday günde 1 kez Google'da doğrulanır
   # Şehre özel gidiş-dönüş bütçeleri (EUR, en fazla 1 aktarma). Japonya: 20-25 bin TL'lik biletleri yakalamak için 500 €.
-  budgets: {TYO: 500, OSA: 500, SEL: 450, BKK: 425, HKT: 480, DPS: 515, SIN: 530, KUL: 360, HAN: 510, MLE: 445, CMB: 430, DXB: 205, NYC: 430, CUN: 705, CPT: 625, KEF: 225}   # 1. hafta en düşüğe yakın; TYO/OSA hedef 500 (20-25 bin TL)
+  budgets: {TYO: 450, OSA: 450, SEL: 450, BKK: 425, HKT: 480, DPS: 515, SIN: 455, KUL: 360, HAN: 510, MLE: 445, CMB: 430, DXB: 205, NYC: 375, CUN: 705, CPT: 625, KEF: 225}   # 1. hafta en düşüğe yakın; TYO/OSA hedef 450 (~25 bin TL)
   refresh_hours: 168         # her şehir-ay haftada bir yenilenir
   windows:
     - name: "Shut-down 14 gün"
@@ -149,6 +149,11 @@ tier1_cities:
 
 # İstersen tek tek şehir için özel bütçe (IATA şehir kodu): bölge bütçesini ezer
 city_budgets:   # 2 Aralık: sık bildirim gelenler en düşük fiyatın ~%7 altına çekildi (sadece gerçek düşüşler)
+  DUS: 90
+  FRA: 105
+  SOF: 70
+  PRG: 105
+  ZRH: 85
   ECN: 55
   TIA: 80
   SSH: 100
@@ -164,7 +169,7 @@ city_budgets:   # 2 Aralık: sık bildirim gelenler en düşük fiyatın ~%7 alt
   PAR: 120
   CGN: 100
   BRU: 115
-  STO: 145
+  STO: 125
   GVA: 120
   BCN: 175
   ROM: 145
@@ -177,7 +182,7 @@ city_budgets:   # 2 Aralık: sık bildirim gelenler en düşük fiyatın ~%7 alt
   GYD: 125
   TBS: 125
   BUS: 125
-  VCE: 170
+  VCE: 150
   EVN: 135
   HEL: 205
   OSL: 215

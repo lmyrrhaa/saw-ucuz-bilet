@@ -68,15 +68,16 @@ def monthly_report(month, st):
     send_telegram(f"📊 <b>Aylık toplu hesap — {month}</b>\n"
                   f"Ignav: {ig} istek ≈ {ig * 0.002:.2f} $ · SerpApi: {st.get('serp_used', '?')} arama\n"
                   "Her satır: ayın en ucuzu / bütçe · bütçe altında geçen gün sayısı\n"
-                  "🔴 hiç altına inmedi (bütçe düşük olabilir) · 🟢 10+ gün altında (bütçe gevşek olabilir)")
+                  "Hedef sadece çok ucuz fiyatlar: ✅ hiç altına inmedi (normal) · 🟡 1-2 gün · "
+                  "🔴 3+ gün altında (bütçe gevşek, düşürülmeli)")
     for kind in ("sehir", "tur", "uzun"):
         lst = sorted([i for i in items if i["kind"] == kind and i["min"] is not None],
-                     key=lambda i: i["min"] / i["budget"])
+                     key=lambda i: (-i["under_days"], i["min"] / i["budget"]))
         if not lst:
             continue
         lines = []
         for i in lst:
-            mark = "🔴" if i["under_days"] == 0 else ("🟢" if i["under_days"] >= 10 else "⚪")
+            mark = "✅" if i["under_days"] == 0 else ("🔴" if i["under_days"] >= 3 else "🟡")
             od = i.get("out", "")[5:].replace("-", ".")
             lines.append(f"{mark} {i['name']}: <b>{i['min']:.0f}€</b> / {i['budget']:.0f}€ · "
                          f"{i['under_days']}/{i['days']} gün · {od} {i.get('src', '')}")
