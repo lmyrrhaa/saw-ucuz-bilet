@@ -1,1 +1,21 @@
-{}
+{
+ "TOUR-Almanya + Avusturya|2027-08-25|2027-09-01": {
+  "key": "TOUR-Almanya + Avusturya|2027-08-25|2027-09-01",
+  "origin": "IST",
+  "dest": "TOUR-Almanya + Avusturya",
+  "city_name": "🚆 Almanya + Avusturya turu",
+  "price": 225.13318844742645,
+  "budget": 235,
+  "region": "tur",
+  "label": "🧳 Shut-down (1 hafta)",
+  "airline": "",
+  "kind": "🧭 <b>Plan</b> (çok şehirli tur: bir şehre uç, trenle gez, başka şehirden dön)\n1️⃣ ✈️ İstanbul → <b>Munich</b> · Çar 25 Ağu · 170€\n2️⃣ 🚆 Munich → Salzburg → Vienna (tren/otobüs, kendin ayarlarsın)\n3️⃣ ✈️ <b>Vienna</b> → İstanbul · Çar 1 Eyl · 55€\n💡 Fiyat = 2 uçuşun toplamı, tren dahil değil. Biletleri ayrı ayrı tek yön al.",
+  "live": true,
+  "src": "ignav",
+  "link": "https://www.google.com/travel/flights?q=One%20way%20flights%20from%20Istanbul%20to%20MUC%20on%202027-08-25",
+  "prev": null,
+  "out": "2027-08-25",
+  "back": "2027-09-01",
+  "found": "2026-12-09T12:13+00:00"
+ }
+}
