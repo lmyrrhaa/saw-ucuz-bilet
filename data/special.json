@@ -24,23 +24,24 @@
  "trip:Yılbaşı Mardin–Antep": {
   "out": {
    "MQM": 2587.0,
-   "GZT": 2399.0,
-   "DIY": 2418.0,
-   "GNY": 2419.0,
-   "BAL": 3504.0
+   "GZT": 2616.0,
+   "DIY": 2655.0,
+   "GNY": 2665.0,
+   "BAL": 3598.0
   },
   "back": {
    "MQM": 3816.0,
    "GZT": 3826.0,
    "DIY": 3526.0,
-   "GNY": 4770.0,
+   "GNY": 4714.0,
    "BAL": 3516.0
   },
   "detail": {
    "out|GZT|2399": "AJet VF3232 23:55",
-   "back|BAL|3516": "Pegasus Airlines PC2371 21:05"
+   "back|BAL|3516": "Pegasus Airlines PC2371 21:05",
+   "out|MQM|2587": "Pegasus Airlines PC2430 06:30"
   },
-  "ts": "2026-12-08T15:09+00:00",
+  "ts": "2026-12-09T03:08+00:00",
   "last_sent": 5915.0,
   "last_daily": "2026-12-08"
  }
