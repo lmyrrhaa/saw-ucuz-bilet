@@ -105,7 +105,15 @@ long_haul:
       refresh_hours: 72
 
 special_watches: []
-special_trips: []   # özel aramalar (şu an yok)
+# Özel aramalar (kullanıcı kaldırana kadar). Mesajlar özetlerin altında ayrı gelir.
+special_trips:
+  - name: "Tallinn → İstanbul"
+    one_way: true
+    from: [TLL]
+    to: [IST, SAW]
+    date: 2027-03-14
+    max_stops: 2        # aktarmalı/aktarmasız fark etmez
+    refresh_hours: 8
 
 # Tek yön gidiş taraması: SerpApi aramalarının yarısı bu gruplara, sırayla farklı gidiş günlerinde bakar
 oneway_watch_groups: []    # tek yön bildirimleri kapalı olduğu için SerpApi tek yön taraması da kapalı

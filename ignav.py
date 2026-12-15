@@ -169,15 +169,50 @@ def special_trips(cfg, key, usage_path, state_path):
     now = dt.datetime.now(dt.timezone.utc)
     res = []
     for t in trips:
-        o_d, b_d = dt.date.fromisoformat(str(t["out"])), dt.date.fromisoformat(str(t["back"]))
+        o_d = dt.date.fromisoformat(str(t.get("out") or t.get("date")))
+        b_d = dt.date.fromisoformat(str(t["back"])) if t.get("back") else None
         if o_d <= today:
             continue
         sk = "trip:" + t["name"]
         prev = st.get(sk, {})
         age = (now - dt.datetime.fromisoformat(prev["ts"])).total_seconds() / 3600 if prev.get("ts") else 1e9
         if age < t.get("refresh_hours", 8) or u["used_day"] >= cfg.get("ignav_daily_requests", 155):
-            if prev.get("out"):
+            if prev.get("out") or prev.get("ow"):
                 res.append((t, prev))
+            continue
+        if t.get("one_way"):
+            # tek yön: birden çok kalkış × varış, tek gün, aktarma serbest
+            ow, detail = {}, dict(prev.get("detail") or {})
+            for a in t["from"]:
+                for b in t["to"]:
+                    r = None
+                    for ms in (t.get("max_stops", 2), 1):
+                        try:
+                            r = ig.cheapest(a, b, o_d, o_d, ms)
+                            break
+                        except Exception as e:
+                            if "424" in str(e):
+                                break
+                            print(f"[uyarı] Özel arama {a}->{b} (aktarma {ms}): {e}", file=sys.stderr)
+                    p = (r or {}).get(o_d.isoformat())
+                    if p:
+                        ow[f"{a}>{b}"] = p
+                    time.sleep(0.2)
+            if ow:
+                k = min(ow, key=ow.get)
+                dk = f"{k}|{round(ow[k])}"
+                if dk not in detail:
+                    try:
+                        a, b = k.split(">")
+                        r = ig.one_way_best(a, b, o_d.isoformat(), t.get("max_stops", 2))
+                        if r:
+                            detail[dk] = r[1]
+                    except Exception as e:
+                        print(f"[uyarı] Özel arama ayrıntı: {e}", file=sys.stderr)
+            cur = {"ow": ow, "detail": detail, "ts": now.isoformat(timespec="minutes"),
+                   "last_sent": prev.get("last_sent"), "last_daily": prev.get("last_daily")}
+            st[sk] = cur
+            res.append((t, cur))
             continue
         org, out_p, back_p = t.get("origin", "SAW"), {}, {}
         for ap in t["airports"]:

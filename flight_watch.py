@@ -392,8 +392,8 @@ def gflights_link(origin, dest, out, back):
     return "https://www.google.com/travel/flights?q=" + urllib.parse.quote(q)
 
 
-AP_NAMES = {"MQM": "Mardin", "GZT": "Gaziantep", "DIY": "Diyarbakır", "GNY": "Şanlıurfa",
-            "BAL": "Batman", "ADF": "Adıyaman", "SAW": "Sabiha", "IST": "İstanbul"}
+AP_NAMES = {"TLL": "Tallinn", "MQM": "Mardin", "GZT": "Gaziantep", "DIY": "Diyarbakır", "GNY": "Şanlıurfa",
+            "BAL": "Batman", "ADF": "Adıyaman", "SAW": "Sabiha Gökçen", "IST": "İstanbul Havalimanı"}
 CITY_COUNTRY = {}   # main() doldurur: şehir kodu -> ülke kodu (bayrak için)
 MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 SEP = "┈┈┈┈┈┈┈┈┈┈┈┈┈┈"
@@ -948,41 +948,56 @@ def main(api=None):
         save_usage(SERP_USAGE, usage)
         SERP_CHECKED.write_text(json.dumps(checked, indent=1))
 
-    # ---------- özel aramalar (ör. 1–3 Ocak Sabiha → Mardin/Antep) ----------
+    # ---------- özel aramalar (mesajlar özetlerden sonra, en alta gönderilir) ----------
     tr_now_s = dt.datetime.now(dt.timezone(dt.timedelta(hours=3)))
+    special_msgs = []
     sp_state = load_json(SPECIAL_STATE, {})
+    tl_ = lambda x: f"{x:,.0f}".replace(",", ".")
+    nm = lambda c: AP_NAMES.get(c, c)
     for t, cur in trip_res:
         sk = "trip:" + t["name"]
-        o_d, b_d = to_date(t["out"]), to_date(t["back"])
-        combos = sorted((po + pb, a, b) for a, po in cur.get("out", {}).items()
-                        for b, pb in cur.get("back", {}).items())
+        det = cur.get("detail") or {}
+        if t.get("one_way"):
+            o_d = to_date(t.get("date") or t.get("out"))
+            combos = sorted((p, k) for k, p in (cur.get("ow") or {}).items())
+        else:
+            o_d, b_d = to_date(t["out"]), to_date(t["back"])
+            combos = sorted((po + pb, f"{a}|{b}") for a, po in cur.get("out", {}).items()
+                            for b, pb in cur.get("back", {}).items())
         if not combos:
             continue
         best = combos[0][0]
         rec = sp_state.get(sk, {})
         cheaper = rec.get("last_sent") is None or best < rec["last_sent"] - 1
         daily = tr_now_s.hour >= 9 and rec.get("last_daily") != tr_now_s.date().isoformat()
-        if not (cheaper or daily):
+        if not (cheaper or daily or once.get("digest")):
             continue
-        nm = lambda c: AP_NAMES.get(c, c)
-        det = cur.get("detail") or {}
-        lines = [f"🎯 <b>Özel arama · {t['name']}</b>" + (" — <b>yeni en ucuz!</b>" if cheaper and rec.get("last_sent") else ""),
-                 f"📅 {day_txt(o_d)} → {day_txt(b_d)} · {t.get('origin', 'SAW')} çıkışlı, direkt"]
-        tl_ = lambda x: f"{x:,.0f}".replace(",", ".")
-        for i, (p, a, b) in enumerate(combos[:5]):
-            da = det.get(f"out|{a}|{round(cur['out'][a])}", "")
-            db = det.get(f"back|{b}|{round(cur['back'][b])}", "")
-            head = "🥇" if i == 0 else "•"
-            lines.append(f"{head} <b>{tl_(p)} TL</b> — gidiş {nm(a)} {tl_(cur['out'][a])} TL"
-                         + (f" ({da})" if da and i == 0 else "")
-                         + f" · dönüş {nm(b)} {tl_(cur['back'][b])} TL"
-                         + (f" ({db})" if db and i == 0 else ""))
-        _, a0, b0 = combos[0]
-        lines.append(f"🔗 <a href=\"{gflights_link(t.get('origin', 'SAW'), a0, o_d, None)}\">Gidiş</a> · "
-                     f"<a href=\"{gflights_link(b0, t.get('origin', 'SAW'), b_d, None)}\">Dönüş</a>")
-        send_telegram("\n".join(lines))
+        lines = [f"🎯 <b>Özel arama · {t['name']}</b>"
+                 + (" — <b>yeni en ucuz!</b>" if cheaper and rec.get("last_sent") else "")]
+        if t.get("one_way"):
+            lines.append(f"📅 {day_txt(o_d)} · tek yön · aktarmalı/aktarmasız")
+            for i, (p, k) in enumerate(combos[:5]):
+                a, b = k.split(">")
+                d = det.get(f"{k}|{round(p)}", "") if i == 0 else ""
+                lines.append(f"{'🥇' if i == 0 else '•'} <b>{tl_(p)} TL</b> (~{p / (eur_try() or 50):.0f}€) — "
+                             f"{nm(a)} → {nm(b)}" + (f" ({d})" if d else ""))
+            a0, b0 = combos[0][1].split(">")
+            lines.append(f"🔗 <a href=\"{gflights_link(a0, 'Istanbul', o_d, None)}\">Google Flights'ta aç</a>")
+        else:
+            lines.append(f"📅 {day_txt(o_d)} → {day_txt(b_d)} · {t.get('origin', 'SAW')} çıkışlı, direkt")
+            for i, (p, k) in enumerate(combos[:5]):
+                a, b = k.split("|")
+                da = det.get(f"out|{a}|{round(cur['out'][a])}", "") if i == 0 else ""
+                db = det.get(f"back|{b}|{round(cur['back'][b])}", "") if i == 0 else ""
+                lines.append(f"{'🥇' if i == 0 else '•'} <b>{tl_(p)} TL</b> — gidiş {nm(a)} {tl_(cur['out'][a])} TL"
+                             + (f" ({da})" if da else "") + f" · dönüş {nm(b)} {tl_(cur['back'][b])} TL"
+                             + (f" ({db})" if db else ""))
+            a0, b0 = combos[0][1].split("|")
+            lines.append(f"🔗 <a href=\"{gflights_link(t.get('origin', 'SAW'), a0, o_d, None)}\">Gidiş</a> · "
+                         f"<a href=\"{gflights_link(b0, t.get('origin', 'SAW'), b_d, None)}\">Dönüş</a>")
+        special_msgs.append("\n".join(lines))
         rec = load_json(SPECIAL_STATE, {}).get(sk, {})
-        rec["last_sent"] = best if cheaper or rec.get("last_sent") is None else min(rec["last_sent"], best)
+        rec["last_sent"] = best if rec.get("last_sent") is None else min(rec["last_sent"], best)
         if daily:
             rec["last_daily"] = tr_now_s.date().isoformat()
         allst = load_json(SPECIAL_STATE, {})
@@ -1199,6 +1214,8 @@ def main(api=None):
         cfg["max_cities_per_message"] = saved_max
         sent_any = True
 
+    for m in special_msgs:          # özel aramalar en altta
+        send_telegram(m)
     print(f"{len(deals)} bütçe altı uçuş · bekleyen canlı: {len(pending)} · "
           f"gönderilen canlı: {len(to_send)} ({'özet' if digest_now else 'anlık'}) · "
           f"Aviasales yeni: {len(cached_new)}" + ("" if cached_ok else " (6 saatlik bekleme)"))
