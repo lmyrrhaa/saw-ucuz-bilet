@@ -968,9 +968,13 @@ def main(api=None):
             continue
         best = combos[0][0]
         rec = sp_state.get(sk, {})
+        # diğerleriyle aynı mantık: sadece rekordan ucuzsa; rekora eşitse en fazla 7 günde bir
         cheaper = rec.get("last_sent") is None or best < rec["last_sent"] - 1
-        daily = tr_now_s.hour >= 9 and rec.get("last_daily") != tr_now_s.date().isoformat()
-        if not (cheaper or daily or once.get("digest")):
+        last_ts = rec.get("sent_ts")
+        same_again = (rec.get("last_sent") is not None and best <= rec["last_sent"] + 1 and
+                      (last_ts and (dt.datetime.now(dt.timezone.utc)
+                                       - dt.datetime.fromisoformat(last_ts)).days >= cfg.get("city_cooldown_days", 7)))
+        if not (cheaper or same_again or once.get("digest")):
             continue
         lines = [f"🎯 <b>Özel arama · {t['name']}</b>"
                  + (" — <b>yeni en ucuz!</b>" if cheaper and rec.get("last_sent") else "")]
@@ -998,8 +1002,7 @@ def main(api=None):
         special_msgs.append("\n".join(lines))
         rec = load_json(SPECIAL_STATE, {}).get(sk, {})
         rec["last_sent"] = best if rec.get("last_sent") is None else min(rec["last_sent"], best)
-        if daily:
-            rec["last_daily"] = tr_now_s.date().isoformat()
+        rec["sent_ts"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
         allst = load_json(SPECIAL_STATE, {})
         allst[sk] = rec
         SPECIAL_STATE.write_text(json.dumps(allst, ensure_ascii=False, indent=1), encoding="utf-8")
