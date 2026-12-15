@@ -45,5 +45,17 @@
   "ts": "2026-12-10T06:08+00:00",
   "last_sent": 5915.0,
   "last_daily": "2026-12-10"
+ },
+ "trip:Tallinn → İstanbul": {
+  "ow": {
+   "TLL>IST": 6317.0,
+   "TLL>SAW": 21105.0
+  },
+  "detail": {
+   "TLL>IST|6317": "Air Baltic BT318 21:35"
+  },
+  "ts": "2026-12-15T12:33+00:00",
+  "last_sent": 6317.0,
+  "last_daily": "2026-12-15"
  }
 }
