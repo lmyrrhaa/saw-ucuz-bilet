@@ -9,14 +9,14 @@
   "region": "özel",
   "label": "Prş-Paz",
   "airline": "",
-  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (42 sa önce)",
+  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (48 sa önce)",
   "live": true,
   "src": "ignav",
   "link": "https://www.google.com/travel/flights?q=Flights%20from%20Istanbul%20to%20STR%20on%202027-01-21%20through%202027-01-24",
   "prev": null,
   "out": "2027-01-21",
   "back": "2027-01-24",
-  "found": "2026-12-16T21:09+00:00"
+  "found": "2026-12-17T03:10+00:00"
  },
  "STR|2027-01-22|2027-01-24": {
   "key": "STR|2027-01-22|2027-01-24",
@@ -28,14 +28,14 @@
   "region": "özel",
   "label": "Cum-Paz",
   "airline": "",
-  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (42 sa önce)",
+  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (48 sa önce)",
   "live": true,
   "src": "ignav",
   "link": "https://www.google.com/travel/flights?q=Flights%20from%20Istanbul%20to%20STR%20on%202027-01-22%20through%202027-01-24",
   "prev": null,
   "out": "2027-01-22",
   "back": "2027-01-24",
-  "found": "2026-12-16T21:09+00:00"
+  "found": "2026-12-17T03:10+00:00"
  },
  "STR|2027-01-22|2027-01-25": {
   "key": "STR|2027-01-22|2027-01-25",
@@ -47,14 +47,14 @@
   "region": "özel",
   "label": "Cum-Pzt",
   "airline": "",
-  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (42 sa önce)",
+  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (48 sa önce)",
   "live": true,
   "src": "ignav",
   "link": "https://www.google.com/travel/flights?q=Flights%20from%20Istanbul%20to%20STR%20on%202027-01-22%20through%202027-01-25",
   "prev": null,
   "out": "2027-01-22",
   "back": "2027-01-25",
-  "found": "2026-12-16T21:09+00:00"
+  "found": "2026-12-17T03:10+00:00"
  },
  "STR|2027-01-23|2027-01-24": {
   "key": "STR|2027-01-23|2027-01-24",
@@ -66,14 +66,14 @@
   "region": "özel",
   "label": "Cmt-Paz",
   "airline": "",
-  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (42 sa önce)",
+  "kind": "🟢 Ignav canlı takvim · 54€ + 57€ (48 sa önce)",
   "live": true,
   "src": "ignav",
   "link": "https://www.google.com/travel/flights?q=Flights%20from%20Istanbul%20to%20STR%20on%202027-01-23%20through%202027-01-24",
   "prev": null,
   "out": "2027-01-23",
   "back": "2027-01-24",
-  "found": "2026-12-16T21:09+00:00"
+  "found": "2026-12-17T03:10+00:00"
  },
  "STR|2027-01-29|2027-02-01": {
   "key": "STR|2027-01-29|2027-02-01",
@@ -85,13 +85,13 @@
   "region": "özel",
   "label": "Cum-Pzt",
   "airline": "",
-  "kind": "🟢 Ignav canlı takvim · 54€ + 55€ (18 sa önce)",
+  "kind": "🟢 Ignav canlı takvim · 54€ + 55€ (24 sa önce)",
   "live": true,
   "src": "ignav",
   "link": "https://www.google.com/travel/flights?q=Flights%20from%20Istanbul%20to%20STR%20on%202027-01-29%20through%202027-02-01",
   "prev": null,
   "out": "2027-01-29",
   "back": "2027-02-01",
-  "found": "2026-12-16T21:09+00:00"
+  "found": "2026-12-17T03:10+00:00"
  }
 }
