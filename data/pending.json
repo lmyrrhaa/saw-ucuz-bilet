@@ -1,1 +1,20 @@
-{}
+{
+ "HAM|2027-01-22|2027-01-24": {
+  "key": "HAM|2027-01-22|2027-01-24",
+  "origin": "IST",
+  "dest": "HAM",
+  "city_name": "Hamburg",
+  "price": 101.0,
+  "budget": 102.0,
+  "region": "orta_bati_avrupa · T2",
+  "label": "Cum-Paz",
+  "airline": "AJet",
+  "kind": "✅ Google Flights canlı · VF 77",
+  "link": "https://www.google.com/travel/flights?hl=tr&gl=tr&curr=EUR&tfs=CBwQAhpfEgoyMDI3LTAxLTIyKABqBwgBEgNJU1RqBwgBEgNTQVdyBwgBEgNDUEhyBwgBEgNIQU1yBwgBEgNEVVNyBwgBEgNDSVRyBwgBEgNBVEhyBwgBEgNCVVNyBwgBEgNQUkcaXxIKMjAyNy0wMS0yNCgAagcIARIDQ1BIagcIARIDSEFNagcIARIDRFVTagcIARIDQ0lUagcIARIDQVRIagcIARIDQlVTagcIARIDUFJHcgcIARIDSVNUcgcIARIDU0FXQAFIAXABmAEB&tfu=EgIIAg",
+  "live": true,
+  "prev": null,
+  "out": "2027-01-22",
+  "back": "2027-01-24",
+  "found": "2026-12-18T12:08+00:00"
+ }
+}
