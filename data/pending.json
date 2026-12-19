@@ -1,1 +1,20 @@
-{}
+{
+ "BCN|2027-04-15|2027-04-18": {
+  "key": "BCN|2027-04-15|2027-04-18",
+  "origin": "IST",
+  "dest": "BCN",
+  "city_name": "Barcelona",
+  "price": 151.0,
+  "budget": 175,
+  "region": "özel",
+  "label": "Prş-Paz",
+  "airline": "Vueling",
+  "kind": "✅ Google Flights canlı · VY 8613",
+  "link": "https://www.google.com/travel/flights?hl=tr&gl=tr&curr=EUR&tfs=CBwQAhpEEgoyMDI3LTA0LTE1KABqBwgBEgNJU1RqBwgBEgNTQVdyBwgBEgNCQ05yBwgBEgNTSkpyBwgBEgNGQ09yBwgBEgNBRVIaRBIKMjAyNy0wNC0xOCgAagcIARIDQkNOagcIARIDU0pKagcIARIDRkNPagcIARIDQUVScgcIARIDSVNUcgcIARIDU0FXQAFIAXABmAEB&tfu=EgIIAg",
+  "live": true,
+  "prev": null,
+  "out": "2027-04-15",
+  "back": "2027-04-18",
+  "found": "2026-12-19T09:08+00:00"
+ }
+}
