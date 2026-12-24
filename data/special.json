@@ -48,8 +48,8 @@
  },
  "trip:Tallinn → İstanbul": {
   "ow": {
-   "TLL>IST": 8322.0,
-   "TLL>SAW": 19242.0
+   "TLL>IST": 8340.0,
+   "TLL>SAW": 19283.0
   },
   "detail": {
    "TLL>IST|6317": "Air Baltic BT318 21:35",
@@ -70,9 +70,10 @@
    "TLL>IST|8312": "airBaltic BT362 05:40",
    "TLL>IST|8304": "airBaltic BT362 05:40",
    "TLL>IST|8298": "airBaltic BT362 05:40",
-   "TLL>IST|8322": "airBaltic BT362 05:40"
+   "TLL>IST|8322": "airBaltic BT362 05:40",
+   "TLL>IST|8340": "airBaltic BT362 05:40"
   },
-  "ts": "2026-12-24T06:07+00:00",
+  "ts": "2026-12-24T15:08+00:00",
   "last_sent": 6310.0,
   "last_daily": "2026-12-15"
  }
